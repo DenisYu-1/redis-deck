@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Hash set/add/remove work; rename is `HDEL`+`HSET` in one MULTI (one stdin session to the owning Node on cluster)
 - [ ] Write guard applies: 403 on Read-only, 428 on Confirm-writes without the Connection name
