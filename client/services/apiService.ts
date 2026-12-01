@@ -525,6 +525,25 @@ export async function addMember(
     return handleResponse<{ success: boolean; type: string }>(response);
 }
 
+/** Edits one Item of a hash, list, set or zset; the body is shaped by the Key's type. */
+export async function editItem(
+    key: string,
+    op: 'set' | 'add' | 'remove',
+    body: Record<string, unknown>,
+    environment: string
+): Promise<{ success: boolean }> {
+    const response = await writeFetch(
+        `${API_BASE}/keys/${encodeURIComponent(key)}/items?env=${environment}`,
+        {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ op, ...body })
+        },
+        environment
+    );
+    return handleResponse<{ success: boolean }>(response);
+}
+
 export async function getWorkflows(): Promise<WorkflowPlugin[]> {
     const response = await fetch(`${API_BASE}/workflows`);
     const result = await handleResponse<{ plugins: WorkflowPlugin[] }>(
