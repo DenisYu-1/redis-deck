@@ -11,6 +11,7 @@ import {
 import { useAppStore } from '@/store/useAppStore';
 import type { KeyDetails } from '@/types';
 import { showToast } from '@/utils/toast';
+import { ListAddItem } from './ListAddItem';
 import { parseTtlInput } from './writeInputs';
 
 type Dialog =
@@ -62,6 +63,13 @@ export function KeyActions({ keyName, details, onChanged }: Props) {
                 {details.type === 'string' && btn('edit', 'Edit value')}
                 {details.type === 'hash' && btn('field', 'Add field')}
                 {details.type === 'zset' && btn('member', 'Add member')}
+                {details.type === 'list' && (
+                    <ListAddItem
+                        keyName={keyName}
+                        disabled={readOnly}
+                        onAdded={() => finish('Added item')}
+                    />
+                )}
                 {btn('delete', 'Delete', true)}
             </div>
             {open === 'rename' && (
