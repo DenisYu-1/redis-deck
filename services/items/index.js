@@ -5,7 +5,7 @@ const { execArgv, execArgvBatch } = require('../redis');
 const keyStore = require('../keyStore');
 const { itemError } = require('./errors');
 
-const HANDLERS = { hash: require('./hash') };
+const HANDLERS = { hash: require('./hash'), set: require('./set') };
 const OPS = ['set', 'add', 'remove'];
 
 async function runPlan(connectionId, plan, node) {

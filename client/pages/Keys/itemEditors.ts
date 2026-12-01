@@ -43,5 +43,20 @@ export const ITEM_EDITORS: Record<string, ItemEditor> = {
                 ? 'Field is required'
                 : { field: row.id, newField: field, value },
         removeBody: (row) => ({ field: row.id })
+    },
+    set: {
+        noun: 'member',
+        editFields: (row) => [
+            {
+                name: 'value',
+                label: 'Member',
+                initial: row.value,
+                mono: true,
+                multiline: true
+            }
+        ],
+        editBody: (row, { value = '' }) =>
+            value === '' ? 'Member is required' : { member: row.id, value },
+        removeBody: (row) => ({ member: row.id })
     }
 };

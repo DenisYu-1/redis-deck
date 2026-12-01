@@ -114,3 +114,43 @@ describe('POST /api/keys/:key/items write guard', () => {
         expect(await valueOf(KEY)).toEqual({ a: 'new' });
     });
 });
+
+describe('POST /api/keys/:key/items on a set', () => {
+    const SKEY = 'test:items:set';
+    const members = async () => (await valueOf(SKEY)).slice().sort();
+
+    beforeEach(async () => {
+        await execRedisCommand(`SADD ${SKEY} a b`, env());
+        await execRedisCommand(`EXPIRE ${SKEY} 300`, env());
+    });
+
+    test('add inserts a member and keeps the TTL', async () => {
+        await items(SKEY, { op: 'add', value: 'c' }).expect(200);
+        expect(await members()).toEqual(['a', 'b', 'c']);
+        expect(await getKeyTTL(SKEY, env())).toBeGreaterThan(0);
+    });
+
+    test('set replaces a member and keeps the TTL', async () => {
+        await items(SKEY, { op: 'set', member: 'a', value: 'z' }).expect(200);
+        expect(await members()).toEqual(['b', 'z']);
+        expect(await getKeyTTL(SKEY, env())).toBeGreaterThan(0);
+    });
+
+    test('remove deletes a member and keeps the TTL', async () => {
+        await items(SKEY, { op: 'remove', member: 'a' }).expect(200);
+        expect(await members()).toEqual(['b']);
+        expect(await getKeyTTL(SKEY, env())).toBeGreaterThan(0);
+    });
+
+    test('removing the last member deletes the Key', async () => {
+        await items(SKEY, { op: 'remove', member: 'a' }).expect(200);
+        await items(SKEY, { op: 'remove', member: 'b' }).expect(200);
+        expect(await keyExists(SKEY, env())).toBe(false);
+    });
+
+    test('rejects a missing member or value', async () => {
+        await items(SKEY, { op: 'add' }).expect(400);
+        await items(SKEY, { op: 'set', value: 'x' }).expect(400);
+        await items(SKEY, { op: 'remove' }).expect(400);
+    });
+});
