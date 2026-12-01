@@ -4,7 +4,7 @@
 
 **Blocked by:** 02: Set Item editing, 03: Sorted-set Item editing, 04: List Item editing
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] "Kept operations" lists per-Item edit/delete/add for hash, list, set and zset
 - [ ] States stream and ReJSON stay read-only

@@ -70,6 +70,24 @@ export const ITEM_EDITORS: Record<string, ItemEditor> = {
         },
         removeBody: (row) => ({ member: row.id })
     },
+    list: {
+        noun: 'item',
+        editFields: (row) => [
+            {
+                name: 'value',
+                label: 'Value',
+                initial: row.value,
+                mono: true,
+                multiline: true
+            }
+        ],
+        editBody: (row, { value = '' }) => ({
+            index: Number(row.id),
+            oldValue: row.value,
+            value
+        }),
+        removeBody: (row) => ({ index: Number(row.id), oldValue: row.value })
+    },
     set: {
         noun: 'member',
         editFields: (row) => [

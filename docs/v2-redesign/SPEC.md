@@ -36,7 +36,7 @@ UI (from design): search bar (Redis glob, `/` shortcut focuses), TTL filter (any
 Detail: header (type badge, name, copy-name, rename, reload, delete, copy-to-name), meta (TTL + edit, Memory, Encoding, Length, Idle), tools row (field/item filter, add field), table per type, value inspector with Auto/Raw/JSON/PHP decode, Copy, Edit (strings).
 
 - hash/list/zset: tables as in design. `set`: member table (no index). `stream`/`json`: read-only raw view.
-- Kept operations: rename, copy-to-name, set TTL, delete, New key (modal, replaces AddKeyForm panel), add hash field, zadd, edit string.
+- Kept operations: rename, copy-to-name, set TTL, delete, New key (modal, replaces AddKeyForm panel), add hash field, zadd, edit string, and per-Item edit/delete/add for hash, list, set and zset Keys (stream and ReJSON stay read-only).
 - Data: SCAN + cursor paging with "Load more" (existing `/keys`). Tree built client-side from loaded keys only (`utils/keyTree.ts`), virtualized with `react-window`. Folder counts mean "loaded so far", labelled so. Type filter -> SCAN `TYPE`.
 - Backend additions: per-page metadata (pipelined `TYPE`/`TTL`/`MEMORY USAGE`) returned with `/keys`; TTL filter applied server-side on that; real scan stats for the scan line; `GET /keys/:key/meta` (encoding, idle, memory, length).
 - Bulk: `POST /keys/ttl` (set TTL or PERSIST for N keys, pipelined), `POST /keys/export` (JSON `[{key,type,ttl,value}]`, cap 1000, 400 above). Existing bulk delete kept. All writes guarded.

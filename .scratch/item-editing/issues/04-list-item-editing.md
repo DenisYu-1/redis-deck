@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Hash Item editing
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Edit is `LSET` by index, append is `RPUSH` (tail only), delete is `LREM`
 - [ ] `LSET`/`LREM` carry the index and old value; the backend checks `LINDEX` equals the old value first, else 409 "list changed, reload"; the UI shows that error
