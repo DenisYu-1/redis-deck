@@ -7,6 +7,7 @@ const { itemError } = require('./errors');
 
 const HANDLERS = {
     hash: require('./hash'),
+    set: require('./set'),
     zset: require('./zset')
 };
 const OPS = ['set', 'add', 'remove'];

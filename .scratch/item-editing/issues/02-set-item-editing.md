@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Hash Item editing
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `SADD` / `SREM` for add and remove; edit is `SREM`+`SADD` in one MULTI
 - [ ] Row Edit/Delete and "Add member" in the Key actions row, with the same guard, confirm and last-Item behavior as hash
