@@ -43,5 +43,31 @@ export const ITEM_EDITORS: Record<string, ItemEditor> = {
                 ? 'Field is required'
                 : { field: row.id, newField: field, value },
         removeBody: (row) => ({ field: row.id })
+    },
+    zset: {
+        noun: 'member',
+        editFields: (row) => [
+            {
+                name: 'member',
+                label: 'Member',
+                initial: row.id,
+                mono: true,
+                hint: 'Change the name to rename the member; the score is kept.'
+            },
+            {
+                name: 'score',
+                label: 'Score',
+                initial: row.score ?? '',
+                mono: true
+            }
+        ],
+        editBody: (row, { member = '', score = '' }) => {
+            if (member === '') return 'Member is required';
+            if (score.trim() === '' || !Number.isFinite(Number(score))) {
+                return 'Score must be a number';
+            }
+            return { member: row.id, newMember: member, score: Number(score) };
+        },
+        removeBody: (row) => ({ member: row.id })
     }
 };
