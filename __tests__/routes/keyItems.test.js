@@ -63,6 +63,16 @@ describe('POST /api/keys/:key/items on a hash', () => {
         expect(await getKeyTTL(KEY, env())).toBeGreaterThan(0);
     });
 
+    test('rename onto an existing field is 409 and writes nothing', async () => {
+        await items(KEY, {
+            op: 'set',
+            field: 'a',
+            newField: 'b',
+            value: '1'
+        }).expect(409);
+        expect(await valueOf(KEY)).toEqual({ a: '1', b: '2' });
+    });
+
     test('add creates a field and keeps the TTL', async () => {
         await items(KEY, { op: 'add', field: 'c', value: '3' }).expect(200);
         expect(await valueOf(KEY)).toEqual({ a: '1', b: '2', c: '3' });

@@ -34,7 +34,17 @@ module.exports = {
                     : [
                           ['ZREM', key, member],
                           ['ZADD', key, s, next]
-                      ]
+                      ],
+            // A rename must not overwrite another member.
+            expect:
+                next === member
+                    ? undefined
+                    : {
+                          argv: ['ZSCORE', key, next],
+                          equals: null,
+                          message: `Member "${next}" already exists`,
+                          code: 'EXISTS'
+                      }
         };
     },
     add(key, body) {

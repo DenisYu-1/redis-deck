@@ -13,12 +13,43 @@ const HANDLERS = {
 };
 const OPS = ['set', 'add', 'remove'];
 
+// Check-then-write in one server-side step, so nothing can change the Key
+// between the check and the writes (works on a cluster: one Key, one Node).
+// KEYS[1] = the Key; ARGV[1] = check argv (JSON), ARGV[2] = expected reply
+// ('' = expect a nil reply), ARGV[3] = commands (JSON). Returns 0 on mismatch.
+const GUARDED = `
+local got = redis.call(unpack(cjson.decode(ARGV[1])))
+if got == false then
+    if ARGV[2] ~= '' then return 0 end
+elseif tostring(got) ~= ARGV[2] then
+    return 0
+end
+for _, c in ipairs(cjson.decode(ARGV[3])) do redis.call(unpack(c)) end
+return 1`;
+
+async function runGuarded(connectionId, plan, node) {
+    const { expect: check, commands } = plan;
+    const ok = await execArgv(
+        [
+            'EVAL',
+            GUARDED,
+            1,
+            commands[0][1],
+            JSON.stringify(check.argv.map(String)),
+            check.equals === null ? '' : String(check.equals),
+            JSON.stringify(commands.map((c) => c.map(String)))
+        ],
+        connectionId,
+        node
+    );
+    if (ok !== 1) {
+        throw itemError(check.message, 409, check.code);
+    }
+}
+
 async function runPlan(connectionId, plan, node) {
     if (plan.expect) {
-        const actual = await execArgv(plan.expect.argv, connectionId, node);
-        if (actual !== plan.expect.equals) {
-            throw itemError('List changed, reload and try again', 409, 'STALE');
-        }
+        return runGuarded(connectionId, plan, node);
     }
     if (plan.commands.length === 1) {
         await execArgv(plan.commands[0], connectionId, node);
@@ -54,4 +85,4 @@ async function applyItemOp(connectionId, key, op, body = {}) {
     return type;
 }
 
-module.exports = { applyItemOp };
+module.exports = { applyItemOp, runPlan };

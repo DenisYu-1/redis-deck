@@ -1,5 +1,6 @@
 // List Item handler. LSET/LREM address an index, so each plan carries a stale
-// check: the runner reads LINDEX first and answers 409 if it is not oldValue.
+// check: the runner checks LINDEX atomically with the write (Lua) and answers 409
+// if it is not oldValue.
 const { randomUUID } = require('crypto');
 const { itemError } = require('./errors');
 
@@ -19,7 +20,9 @@ function target(key, body) {
         index,
         expect: {
             argv: ['LINDEX', key, index],
-            equals: value(body, 'oldValue')
+            equals: value(body, 'oldValue'),
+            message: 'List changed, reload and try again',
+            code: 'STALE'
         }
     };
 }

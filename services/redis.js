@@ -373,7 +373,16 @@ async function execArgvBatch(commands, connectionId, nodeOverride = null) {
     }
     return lines.map((line) => {
         if (!line.startsWith('error:')) {
-            return { value: JSON.parse(line) };
+            try {
+                return { value: JSON.parse(line) };
+            } catch {
+                // redis-cli prints an error nested in an EXEC reply bare:
+                // ["OK",error:"ERR ..."], which is not valid JSON.
+                if (/error:"/.test(line)) {
+                    return { error: line };
+                }
+                throw new Error(`Unparseable redis-cli reply: ${line}`);
+            }
         }
         const error = JSON.parse(line.slice(6));
         dropTopologyOnError(connectionId, { message: error });

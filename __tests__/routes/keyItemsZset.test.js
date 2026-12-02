@@ -64,6 +64,19 @@ describe('POST /api/keys/:key/items on a zset', () => {
         expect(await getKeyTTL(KEY, env())).toBeGreaterThan(0);
     });
 
+    test('rename onto an existing member is 409 and writes nothing', async () => {
+        await items({
+            op: 'set',
+            member: 'a',
+            newMember: 'b',
+            score: 1
+        }).expect(409);
+        expect(await valueOf()).toEqual([
+            { member: 'a', score: 1 },
+            { member: 'b', score: 2 }
+        ]);
+    });
+
     test('add creates a member with a score and keeps the TTL', async () => {
         await items({ op: 'add', member: 'c', score: 3 }).expect(200);
         expect(await valueOf()).toHaveLength(3);

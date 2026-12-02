@@ -32,7 +32,17 @@ module.exports = {
                     : [
                           ['HDEL', key, field],
                           ['HSET', key, next, val]
-                      ]
+                      ],
+            // A rename must not overwrite another field.
+            expect:
+                next === field
+                    ? undefined
+                    : {
+                          argv: ['HEXISTS', key, next],
+                          equals: 0,
+                          message: `Field "${next}" already exists`,
+                          code: 'EXISTS'
+                      }
         };
     },
     add(key, body) {
