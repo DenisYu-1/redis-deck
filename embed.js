@@ -12,6 +12,8 @@ const { safeMessage } = require('./services/mcp/errors');
 const { buildTool } = require('./services/mcp/tools/shared');
 const readTools = require('./services/mcp/tools/read');
 const writeTools = require('./services/mcp/tools/write');
+const { workflowTools } = require('./services/mcp/tools/workflows');
+const { folderRegistry } = require('./services/workflows');
 
 const PREFIX = 'redis_';
 const KEY_TOOLS = new Set([
@@ -47,14 +49,26 @@ function lend(def, z) {
     };
 }
 
+// Runs from a host stay out of Redis Deck's run history: the host logs them.
+const recordNothing = () => {};
+
 // getConnection(id) -> { host, port, username?, password?, tls, verifyTls?,
 // cluster, db?, tier, readOnly } | undefined; called on every tool call.
-function createEmbed({ z, getConnection, redisCliPath }) {
+// pluginsDir: a folder in the External Plugin layout; without it there are no
+// Workflow tools, so no plugin code runs in the host.
+function createEmbed({ z, getConnection, redisCliPath, pluginsDir }) {
     setConnectionLookup(getConnection);
     setRedisCliPath(redisCliPath);
+    const workflows = pluginsDir
+        ? workflowTools({
+              registry: folderRegistry(pluginsDir),
+              record: recordNothing
+          })
+        : [];
     return {
         tools: [...readTools, ...writeTools]
             .filter((def) => KEY_TOOLS.has(def.name))
+            .concat(workflows)
             .map((def) => lend(def, z)),
         connectionOf: (args) => args.connectionId
     };

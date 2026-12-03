@@ -2,9 +2,11 @@
 // Deck's own zod.
 const { z } = require('zod');
 const { buildTool } = require('./shared');
+const { workflowTools } = require('./workflows');
+const workflows = require('../../workflows');
 
 module.exports = [
     ...require('./read'),
     ...require('./write'),
-    ...require('./workflows')
+    ...workflowTools({ registry: workflows })
 ].map((def) => buildTool(def, z));

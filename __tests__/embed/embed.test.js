@@ -4,11 +4,14 @@
 // Seam A: the Embedding API. A host passes its zod and a plain Connection
 // lookup, then calls run() with no gate (ADR 0007).
 const { execFileSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { z } = require('zod');
 const { createEmbed } = require('../../embed');
 const { setConnectionLookup } = require('../../services/connectionLookup');
 const { run: redis } = require('../../services/keyStore');
+const { getHistory } = require('../../services/workflows');
 
 const ROOT = path.join(__dirname, '..', '..');
 const DB = (parseInt(process.env.JEST_WORKER_ID || '1') - 1) % 16;
@@ -308,5 +311,194 @@ describe('Embedding API', () => {
             }
         );
         expect(out.trim()).toBe(expected);
+    });
+
+    describe('Workflows from a plugins folder', () => {
+        // One Plugin in the External Plugin layout.
+        const pluginsDir = fs.mkdtempSync(
+            path.join(os.tmpdir(), 'embed-plugins-')
+        );
+        fs.writeFileSync(
+            path.join(pluginsDir, 'config.json'),
+            JSON.stringify({
+                plugins: [
+                    {
+                        id: 'host',
+                        name: 'Host',
+                        actions: [
+                            {
+                                id: 'mark',
+                                title: 'Mark',
+                                desc: 'Sets a marker Key',
+                                writes: true,
+                                inputs: [
+                                    {
+                                        name: 'name',
+                                        label: 'Name',
+                                        type: 'text',
+                                        required: true
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            })
+        );
+        fs.mkdirSync(path.join(pluginsDir, 'host'));
+        fs.writeFileSync(
+            path.join(pluginsDir, 'host', 'mark.js'),
+            `module.exports = {
+                async plan(inputs) { return { text: 'Would mark ' + inputs.name }; },
+                async run(inputs, ctx) {
+                    await ctx.exec('SET ${K}' + inputs.name + ' marked');
+                    return { text: 'Marked ' + inputs.name };
+                }
+            };`
+        );
+        const embed = createEmbed({
+            z,
+            getConnection: (id) => CONNECTIONS[id],
+            pluginsDir
+        });
+        const wf = (name) => embed.tools.find((t) => t.name === name);
+        const WORKFLOW_TOOLS = [
+            'redis_list_workflows',
+            'redis_plan_workflow',
+            'redis_run_workflow'
+        ];
+
+        afterAll(() => fs.rmSync(pluginsDir, { recursive: true, force: true }));
+
+        test('adds the three Workflow tools with their Levels', () => {
+            expect(
+                embed.tools
+                    .filter((t) => WORKFLOW_TOOLS.includes(t.name))
+                    .map((t) => [t.name, t.level])
+            ).toEqual([
+                ['redis_list_workflows', 'browse'],
+                ['redis_plan_workflow', 'read'],
+                ['redis_run_workflow', 'destructive']
+            ]);
+        });
+
+        test('no Workflow tool without a plugins folder', () => {
+            expect(
+                tools.filter((t) => WORKFLOW_TOOLS.includes(t.name))
+            ).toEqual([]);
+        });
+
+        test('snapshot of the Workflow tools', () => {
+            expect(
+                embed.tools
+                    .filter((t) => WORKFLOW_TOOLS.includes(t.name))
+                    .map((t) => ({
+                        name: t.name,
+                        level: t.level,
+                        input: z.toJSONSchema(z.object(t.inputSchema), {
+                            io: 'input'
+                        })
+                    }))
+            ).toMatchSnapshot();
+        });
+
+        test('lists only the Plugins in the folder', async () => {
+            expect(await wf('redis_list_workflows').run({})).toEqual({
+                workflows: [
+                    {
+                        fullId: 'host.mark',
+                        plugin: 'Host',
+                        title: 'Mark',
+                        description: 'Sets a marker Key',
+                        writes: true,
+                        inputs: [
+                            {
+                                name: 'name',
+                                label: 'Name',
+                                type: 'text',
+                                required: true
+                            }
+                        ]
+                    }
+                ]
+            });
+        });
+
+        test('plans and runs, recording nothing in the run history', async () => {
+            const args = {
+                connectionId: 'plain',
+                fullId: 'host.mark',
+                inputs: { name: 'wf' }
+            };
+
+            expect(await wf('redis_plan_workflow').run(args)).toEqual({
+                inputs: { name: 'wf' },
+                text: 'Would mark wf'
+            });
+            expect(await wf('redis_run_workflow').run(args)).toEqual({
+                inputs: { name: 'wf' },
+                text: 'Marked wf'
+            });
+            expect((await call('redis_get_key', { key: `${K}wf` })).value).toBe(
+                'marked'
+            );
+            expect(getHistory('host.mark')).toEqual([]);
+        });
+
+        test('a demo Workflow is unknown on the embed path', async () => {
+            await expect(
+                wf('redis_plan_workflow').run({
+                    connectionId: 'plain',
+                    fullId: 'examples.count-keys',
+                    inputs: {}
+                })
+            ).rejects.toThrow("Unknown Workflow 'examples.count-keys'");
+        });
+
+        test('a failed run throws a scrubbed error', async () => {
+            const error = await wf('redis_run_workflow')
+                .run({
+                    connectionId: 'unreachable',
+                    fullId: 'host.mark',
+                    inputs: { name: 'x' }
+                })
+                .then(
+                    () => null,
+                    (e) => e
+                );
+
+            expect(error).toBeInstanceOf(Error);
+            for (const secret of [
+                '127.0.0.1',
+                '6399',
+                'embed-user',
+                'embed-secret-pw'
+            ]) {
+                expect(error.message).not.toContain(secret);
+            }
+        });
+
+        test('listing and planning load no better-sqlite3', () => {
+            const out = execFileSync(
+                process.execPath,
+                [
+                    '-e',
+                    `const embed = require('./embed').createEmbed({
+                        z: require('zod').z,
+                        getConnection: () => undefined,
+                        pluginsDir: ${JSON.stringify(pluginsDir)}
+                    });
+                    embed.tools.find((t) => t.name === 'redis_list_workflows').run({}).then((r) => {
+                        const loaded = Object.keys(require.cache);
+                        console.log(JSON.stringify({
+                            listed: r.workflows.length,
+                            sqlite: loaded.some((f) => f.includes('better-sqlite3') || f.endsWith('services/database.js'))
+                        }));
+                    });`
+                ],
+                { cwd: ROOT, encoding: 'utf8' }
+            );
+            expect(JSON.parse(out)).toEqual({ listed: 1, sqlite: false });
+        });
     });
 });

@@ -4,7 +4,7 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] With `pluginsDir`, the three Workflow tools are exported and list, plan and run the Plugins found there
 - [ ] Without `pluginsDir`, no Workflow tool is exported

@@ -1,16 +1,12 @@
 const fs = require('fs');
 const path = require('path');
-const { getDatabase } = require('./database');
 const { getDataDir } = require('./dataDir');
 const { execRedisCommand, execArgv } = require('./redis');
 
 const CONFIG_DIR = path.join(__dirname, '..', 'client', 'plugins', 'config');
 const externalDir = () => path.join(getDataDir(), 'plugins');
-const handlerDirs = () => [
-    externalDir(),
-    path.join(__dirname, 'workflows'),
-    path.join(__dirname, 'workflows', 'extensions')
-];
+// SQLite only for the run history: the embed path never opens it.
+const getDatabase = () => require('./database').getDatabase();
 const ID_RE = /^[A-Za-z0-9_-]+$/;
 const UUID_RE =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,63 +36,87 @@ function readManifest(file) {
     }
 }
 
-// Merged by plugin id, last wins: built-in, config override, External.
-function loadPlugins() {
-    const merged = new Map();
-    const manifests = [
+// A Workflow registry over manifests (merged by plugin id, last wins) and
+// handler folders (first match wins); both are functions so DATA_DIR is read
+// at call time.
+function createRegistry({ manifests, handlerDirs }) {
+    function loadPlugins() {
+        const merged = new Map();
+        for (const file of manifests()) {
+            for (const p of readManifest(file)) {
+                merged.set(p.id, { ...merged.get(p.id), ...p });
+            }
+        }
+        return [...merged.values()].filter((p) => p.enabled !== false);
+    }
+
+    function loadHandler(pluginId, actionId) {
+        if (!ID_RE.test(pluginId) || !ID_RE.test(actionId)) {
+            return null;
+        }
+        for (const dir of handlerDirs()) {
+            const file = path.join(dir, pluginId, `${actionId}.js`);
+            if (fs.existsSync(file)) {
+                return require(file);
+            }
+        }
+        return null;
+    }
+
+    // Plugins that define actions with a handler on disk.
+    function listWorkflows() {
+        return loadPlugins()
+            .map((p) => ({
+                id: p.id,
+                name: p.name,
+                actions: (p.actions ?? [])
+                    .filter((a) => loadHandler(p.id, a.id))
+                    .map((a) => ({
+                        ...a,
+                        writes: Boolean(a.writes),
+                        inputs: a.inputs ?? [],
+                        fullId: `${p.id}.${a.id}`
+                    }))
+            }))
+            .filter((p) => p.actions.length > 0);
+    }
+
+    function findWorkflow(fullId) {
+        const [pluginId, actionId, ...rest] = String(fullId).split('.');
+        if (!pluginId || !actionId || rest.length) {
+            return null;
+        }
+        const action = listWorkflows()
+            .find((p) => p.id === pluginId)
+            ?.actions.find((a) => a.id === actionId);
+        return action
+            ? { action, handler: loadHandler(pluginId, actionId) }
+            : null;
+    }
+
+    return { listWorkflows, findWorkflow };
+}
+
+// Redis Deck's own: built-in, config override, External (DATA_DIR/plugins).
+const appRegistry = createRegistry({
+    manifests: () => [
         path.join(CONFIG_DIR, 'config.json'),
         path.join(CONFIG_DIR, 'config.override.json'),
         path.join(externalDir(), 'config.json')
-    ];
-    for (const file of manifests) {
-        for (const p of readManifest(file)) {
-            merged.set(p.id, { ...merged.get(p.id), ...p });
-        }
-    }
-    return [...merged.values()].filter((p) => p.enabled !== false);
-}
+    ],
+    handlerDirs: () => [
+        externalDir(),
+        path.join(__dirname, 'workflows'),
+        path.join(__dirname, 'workflows', 'extensions')
+    ]
+});
 
-function loadHandler(pluginId, actionId) {
-    if (!ID_RE.test(pluginId) || !ID_RE.test(actionId)) {
-        return null;
-    }
-    for (const dir of handlerDirs()) {
-        const file = path.join(dir, pluginId, `${actionId}.js`);
-        if (fs.existsSync(file)) {
-            return require(file);
-        }
-    }
-    return null;
-}
-
-// Plugins that define actions with a handler on disk, for GET /api/workflows.
-function listWorkflows() {
-    return loadPlugins()
-        .map((p) => ({
-            id: p.id,
-            name: p.name,
-            actions: (p.actions ?? [])
-                .filter((a) => loadHandler(p.id, a.id))
-                .map((a) => ({
-                    ...a,
-                    writes: Boolean(a.writes),
-                    inputs: a.inputs ?? [],
-                    fullId: `${p.id}.${a.id}`
-                }))
-        }))
-        .filter((p) => p.actions.length > 0);
-}
-
-function findWorkflow(fullId) {
-    const [pluginId, actionId, ...rest] = String(fullId).split('.');
-    if (!pluginId || !actionId || rest.length) {
-        return null;
-    }
-    const action = listWorkflows()
-        .find((p) => p.id === pluginId)
-        ?.actions.find((a) => a.id === actionId);
-    return action ? { action, handler: loadHandler(pluginId, actionId) } : null;
-}
+// Only the Plugins in one folder, in the External Plugin layout.
+const folderRegistry = (dir) =>
+    createRegistry({
+        manifests: () => [path.join(dir, 'config.json')],
+        handlerDirs: () => [dir]
+    });
 
 // Validate raw form values against the manifest; returns typed values with
 // defaults applied or throws WorkflowError(400).
@@ -159,7 +179,27 @@ async function plan(workflow, env, rawInputs, connection) {
     return { inputs, ...result };
 }
 
-async function run(workflow, env, rawInputs, connection) {
+// Writes a run to the run history, as the Workflows page shows it.
+function recordRun({ fullId, env, tier, inputs, ok, text }) {
+    getDatabase()
+        .prepare(
+            `INSERT INTO workflow_runs (action_id, connection_id, tier, inputs, ok, text, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(
+            fullId,
+            env,
+            tier,
+            JSON.stringify(inputs),
+            ok ? 1 : 0,
+            String(text ?? ''),
+            Date.now()
+        );
+}
+
+// record(run) is called with every run, failed or not; the embed path passes
+// one that records nothing.
+async function run(workflow, env, rawInputs, connection, record = recordRun) {
     const inputs = validateInputs(workflow.action, rawInputs);
     const tier = connection.tier || 'local';
     let ok = true;
@@ -170,20 +210,7 @@ async function run(workflow, env, rawInputs, connection) {
         ok = false;
         text = error?.message ?? String(error);
     }
-    getDatabase()
-        .prepare(
-            `INSERT INTO workflow_runs (action_id, connection_id, tier, inputs, ok, text, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`
-        )
-        .run(
-            workflow.action.fullId,
-            env,
-            tier,
-            JSON.stringify(inputs),
-            ok ? 1 : 0,
-            String(text ?? ''),
-            Date.now()
-        );
+    record({ fullId: workflow.action.fullId, env, tier, inputs, ok, text });
     return { ok, text, inputs };
 }
 
@@ -206,8 +233,9 @@ function getHistory(fullId) {
 
 module.exports = {
     WorkflowError,
-    listWorkflows,
-    findWorkflow,
+    listWorkflows: appRegistry.listWorkflows,
+    findWorkflow: appRegistry.findWorkflow,
+    folderRegistry,
     validateInputs,
     plan,
     run,

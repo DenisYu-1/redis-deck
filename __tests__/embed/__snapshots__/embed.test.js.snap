@@ -1,5 +1,91 @@
 // Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
+exports[`Embedding API Workflows from a plugins folder snapshot of the Workflow tools 1`] = `
+[
+  {
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object",
+    },
+    "level": "browse",
+    "name": "redis_list_workflows",
+  },
+  {
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "connectionId": {
+          "description": "Connection id from list_connections",
+          "type": "string",
+        },
+        "fullId": {
+          "description": "Workflow fullId from list_workflows",
+          "type": "string",
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+            ],
+          },
+          "default": {},
+          "description": "Input values by input name; defaults fill the rest",
+          "propertyNames": {
+            "type": "string",
+          },
+          "type": "object",
+        },
+      },
+      "required": [
+        "connectionId",
+        "fullId",
+      ],
+      "type": "object",
+    },
+    "level": "read",
+    "name": "redis_plan_workflow",
+  },
+  {
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "connectionId": {
+          "description": "Connection id from list_connections",
+          "type": "string",
+        },
+        "fullId": {
+          "description": "Workflow fullId from list_workflows",
+          "type": "string",
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+            ],
+          },
+          "default": {},
+          "description": "Input values by input name; defaults fill the rest",
+          "propertyNames": {
+            "type": "string",
+          },
+          "type": "object",
+        },
+      },
+      "required": [
+        "connectionId",
+        "fullId",
+      ],
+      "type": "object",
+    },
+    "level": "destructive",
+    "name": "redis_run_workflow",
+  },
+]
+`;
+
 exports[`Embedding API snapshot of names, Levels and input JSON Schemas 1`] = `
 [
   {
