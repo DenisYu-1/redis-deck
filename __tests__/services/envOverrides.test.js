@@ -6,7 +6,8 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
 
-// Env overrides are read at module load, so each case runs in a fresh node process.
+// Env overrides are read at module load or start-up, so each case runs in a
+// fresh node process.
 function runNode(script, env = {}) {
     const childEnv = { ...process.env, ...env };
     for (const k of Object.keys(env)) {
@@ -47,7 +48,12 @@ describe('backend env overrides', () => {
     });
 
     describe('REDIS_CLI_PATH', () => {
+        // Read at Redis Deck's start-up (server.js, electron/main.js), never
+        // by the services themselves: the Embedding API reads no env.
+        const startUp = `require('./services/connectionLookup')
+            .setRedisCliPath(process.env.REDIS_CLI_PATH);`;
         const script = `
+            ${startUp}
             require('./services/redis')
                 .execRedisCommandWithConfig('PING', {
                     host: '127.0.0.1',
@@ -76,7 +82,8 @@ describe('backend env overrides', () => {
 
         test('reports a readable error when the binary is missing', () => {
             const out = runNode(
-                `require('./services/redis')
+                `${startUp}
+                require('./services/redis')
                     .execRedisCommandWithConfig('PING', { host: '127.0.0.1', port: 6379 })
                     .catch((e) => console.log(e.message));`,
                 { REDIS_CLI_PATH: path.join(tmp, 'nope-redis-cli') }

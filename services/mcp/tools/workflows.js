@@ -1,16 +1,18 @@
 // Workflow tools: the same registry and runner as the Workflows page, so runs
 // land in the same run history. Running is always a guarded write (whatever
 // the action's `writes` flag says); planning is a dry run, so it is a read.
-const { z } = require('zod');
 const workflows = require('../../workflows');
 const { getConnection } = require('../../database');
 
 const { connectionId, workflowTarget } = require('./shared');
-const fullId = z.string().describe('Workflow fullId from list_workflows');
-const inputs = z
-    .record(z.string(), z.union([z.string(), z.number()]))
-    .default({})
-    .describe('Input values by input name; defaults fill the rest');
+const workflowArgs = (z) => ({
+    connectionId: connectionId(z),
+    fullId: z.string().describe('Workflow fullId from list_workflows'),
+    inputs: z
+        .record(z.string(), z.union([z.string(), z.number()]))
+        .default({})
+        .describe('Input values by input name; defaults fill the rest')
+});
 
 // The Workflow and Connection a plan or run acts on; throws if either is unknown.
 function resolve(args) {
@@ -42,7 +44,7 @@ const listWorkflows = {
     level: 'browse',
     description:
         'List the Workflows (prepared plan/run actions) with their inputs. Use the fullId with plan_workflow and run_workflow.',
-    inputSchema: {},
+    inputSchema: () => ({}),
     run: async () => ({
         workflows: workflows.listWorkflows().flatMap((plugin) =>
             plugin.actions.map((action) => ({
@@ -62,7 +64,7 @@ const planWorkflow = {
     level: 'read',
     description:
         'Dry-run a Workflow: validates the inputs and says what run_workflow would do, without changing Redis.',
-    inputSchema: { connectionId, fullId, inputs },
+    inputSchema: workflowArgs,
     run: async (args) => {
         const { workflow, connection } = resolve(args);
         return workflows.plan(
@@ -81,7 +83,7 @@ const runWorkflow = {
     target: workflowTarget,
     description:
         'Run a Workflow on a Connection. It may change Redis; use plan_workflow first to preview.',
-    inputSchema: { connectionId, fullId, inputs },
+    inputSchema: workflowArgs,
     // A Workflow's commands are code: the card shows the run and its inputs.
     card: {
         title: (args) => `Run Workflow ${args.fullId}`,

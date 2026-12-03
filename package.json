@@ -70,5 +70,13 @@
         "vite": "^8.4.0",
         "vite-plugin-svgr": "^5.2.0"
     },
-    "main": "electron/main.js"
+    "peerDependencies": {
+        "zod": "^4"
+    },
+    "main": "electron/main.js",
+    "exports": {
+        ".": "./electron/main.js",
+        "./embed": "./embed.js",
+        "./package.json": "./package.json"
+    }
 }

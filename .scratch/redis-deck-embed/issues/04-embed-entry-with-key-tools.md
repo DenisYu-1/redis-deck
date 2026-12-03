@@ -11,14 +11,14 @@ Contract:
 
 **Blocked by:** 01, 02, 03
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The package exposes the `./embed` subpath (plus `./package.json`); the Electron app still starts (`electron:smoke`)
-- [ ] zod is a peer dependency `^4`; the embed path never requires its own zod
-- [ ] `run` returns plain JSON-able objects and keeps the 4096-character / 100-item cut with `truncated: true`
-- [ ] A write or destructive `run` on a Connection with `readOnly: true` throws, with today's Read-only message
-- [ ] Every error thrown by `run` is scrubbed of the Connection's host, port, username and password
-- [ ] An unknown Connection id throws a clear error naming only the id
-- [ ] Every tool's `run` is tested against the test Redis with a plain Connection object and no gate
-- [ ] Importing the entry never loads `better-sqlite3` (tested)
-- [ ] A snapshot of each tool's name, level and the JSON Schema of its inputs is committed
+- [x] The package exposes the `./embed` subpath (plus `./package.json`); the Electron app still starts (`electron:smoke`)
+- [x] zod is a peer dependency `^4`; the embed path never requires its own zod
+- [x] `run` returns plain JSON-able objects and keeps the 4096-character / 100-item cut with `truncated: true`
+- [x] A write or destructive `run` on a Connection with `readOnly: true` throws, with today's Read-only message
+- [x] Every error thrown by `run` is scrubbed of the Connection's host, port, username and password
+- [x] An unknown Connection id throws a clear error naming only the id
+- [x] Every tool's `run` is tested against the test Redis with a plain Connection object and no gate
+- [x] Importing the entry never loads `better-sqlite3` (tested)
+- [x] A snapshot of each tool's name, level and the JSON Schema of its inputs is committed

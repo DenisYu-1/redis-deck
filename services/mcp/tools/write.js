@@ -1,7 +1,6 @@
 // Write tools: change Redis, so invoke() runs the MCP write guard before each.
 // Each one calls keyStore directly; nothing here may flush, bulk-delete by Key
 // pattern, touch Connection config or run a caller-supplied command.
-const { z } = require('zod');
 const {
     run,
     writeCommands,
@@ -13,7 +12,8 @@ const {
 } = require('../../keyStore');
 
 const { connectionId, keyTarget } = require('./shared');
-const key = z.string().min(1).describe('Exact Key name');
+const key = (z) => z.string().min(1).describe('Exact Key name');
+const keyArgs = (z) => ({ connectionId: connectionId(z), key: key(z) });
 
 // card: what a call would do, shown where the user is asked (writeCard.js):
 // title(args), commands(args) -> argv lists, done(result).
@@ -24,9 +24,8 @@ const setKey = {
     target: keyTarget,
     description:
         'Create or replace a whole Key. type picks the value shape: string -> a string; hash -> { field: value }; list / set -> [string]; zset -> [{ member, score }]. ttl > 0 sets an expiry in seconds. To change one member, use zadd or set_hash_field instead.',
-    inputSchema: {
-        connectionId,
-        key,
+    inputSchema: (z) => ({
+        ...keyArgs(z),
         type: z
             .enum(['string', 'hash', 'list', 'set', 'zset'])
             .default('string'),
@@ -37,7 +36,7 @@ const setKey = {
             z.array(z.object({ member: z.string(), score: z.number() }))
         ]),
         ttl: z.number().int().nonnegative().default(0)
-    },
+    }),
     card: {
         title: (args) => `Set Key ${args.key}`,
         commands: ({ key: k, type, value, ttl }) =>
@@ -55,7 +54,7 @@ const deleteKeyTool = {
     level: 'destructive',
     target: keyTarget,
     description: 'Delete one Key. deleted: false means it did not exist.',
-    inputSchema: { connectionId, key },
+    inputSchema: keyArgs,
     card: {
         title: (args) => `Delete Key ${args.key}`,
         commands: (args) => [['DEL', args.key]],
@@ -74,11 +73,10 @@ const renameKeyTool = {
     target: keyTarget,
     description:
         'Rename a Key (RENAME): an existing Key named newKey is overwritten.',
-    inputSchema: {
-        connectionId,
-        key,
+    inputSchema: (z) => ({
+        ...keyArgs(z),
         newKey: z.string().min(1).describe('New Key name')
-    },
+    }),
     card: {
         title: (args) => `Rename Key ${args.key} to ${args.newKey}`,
         commands: (args) => [['RENAME', args.key, args.newKey]],
@@ -95,11 +93,10 @@ const setTtl = {
     level: 'write',
     target: keyTarget,
     description: 'Set a Key to expire in seconds.',
-    inputSchema: {
-        connectionId,
-        key,
+    inputSchema: (z) => ({
+        ...keyArgs(z),
         seconds: z.number().int().positive()
-    },
+    }),
     card: {
         title: (args) => `Set a TTL of ${args.seconds} s on ${args.key}`,
         commands: (args) => [['EXPIRE', args.key, args.seconds]],
@@ -117,7 +114,7 @@ const removeTtl = {
     level: 'write',
     target: keyTarget,
     description: 'Remove the expiry of a Key so it never expires.',
-    inputSchema: { connectionId, key },
+    inputSchema: keyArgs,
     card: {
         title: (args) => `Remove the TTL of ${args.key}`,
         commands: (args) => [['PERSIST', args.key]],
@@ -139,13 +136,12 @@ const zadd = {
     target: keyTarget,
     description:
         'Add members to a sorted set in place (ZADD); an existing member gets the new score, other members and the TTL stay. Creates the Key if missing. added counts new members only.',
-    inputSchema: {
-        connectionId,
-        key,
+    inputSchema: (z) => ({
+        ...keyArgs(z),
         members: z
             .array(z.object({ member: z.string(), score: z.number() }))
             .min(1)
-    },
+    }),
     card: {
         title: (args) => `Add to the sorted set ${args.key}`,
         commands: (args) => [['ZADD', args.key, ...scorePairs(args.members)]],
@@ -164,12 +160,11 @@ const setHashField = {
     target: keyTarget,
     description:
         'Set one field of a hash Key in place (HSET); other fields and the TTL stay. Creates the hash if missing.',
-    inputSchema: {
-        connectionId,
-        key,
+    inputSchema: (z) => ({
+        ...keyArgs(z),
         field: z.string().min(1),
         value: z.string()
-    },
+    }),
     card: {
         title: (args) => `Set the field ${args.field} of ${args.key}`,
         commands: (args) => [['HSET', args.key, args.field, args.value]],

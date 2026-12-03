@@ -1,0 +1,312 @@
+/**
+ * @jest-environment node
+ */
+// Seam A: the Embedding API. A host passes its zod and a plain Connection
+// lookup, then calls run() with no gate (ADR 0007).
+const { execFileSync } = require('child_process');
+const path = require('path');
+const { z } = require('zod');
+const { createEmbed } = require('../../embed');
+const { setConnectionLookup } = require('../../services/connectionLookup');
+const { run: redis } = require('../../services/keyStore');
+
+const ROOT = path.join(__dirname, '..', '..');
+const DB = (parseInt(process.env.JEST_WORKER_ID || '1') - 1) % 16;
+const base = {
+    host: process.env.REDIS_TEST_HOST || '127.0.0.1',
+    port: parseInt(process.env.REDIS_TEST_PORT || '6379'),
+    username: process.env.REDIS_TEST_USER || undefined,
+    password: process.env.REDIS_TEST_PASSWORD || undefined,
+    tls: process.env.REDIS_TEST_TLS === 'true',
+    cluster: process.env.REDIS_TEST_CLUSTER === 'true',
+    db: DB,
+    tier: 'local',
+    readOnly: false
+};
+const CONNECTIONS = {
+    plain: base,
+    locked: { ...base, readOnly: true },
+    // Nothing listens here; the config values must not leak into errors.
+    unreachable: {
+        host: '127.0.0.1',
+        port: 6399,
+        username: 'embed-user',
+        password: 'embed-secret-pw',
+        tls: false,
+        cluster: true,
+        tier: 'production',
+        readOnly: false
+    }
+};
+
+const { tools, connectionOf } = createEmbed({
+    z,
+    getConnection: (id) => CONNECTIONS[id]
+});
+const tool = (name) => tools.find((t) => t.name === name);
+const call = (name, args) => tool(name).run({ connectionId: 'plain', ...args });
+const K = 'test:embed:';
+
+const cleanup = async () => {
+    const { keys } = await call('redis_scan_keys', {
+        pattern: `${K}*`,
+        count: 500
+    });
+    for (const key of keys) await redis('plain', ['DEL', key]);
+};
+
+describe('Embedding API', () => {
+    beforeEach(cleanup);
+    afterAll(async () => {
+        await cleanup();
+        // Back to Redis Deck's SQLite lookup for the suite teardown.
+        setConnectionLookup((id) =>
+            require('../../services/database').findConnectionConfig(id)
+        );
+    });
+
+    test('lists the Key and INFO tools with a Level each', () => {
+        expect(
+            tools
+                .map((t) => [t.name, t.level])
+                .sort((a, b) => a[0].localeCompare(b[0]))
+        ).toEqual([
+            ['redis_delete_key', 'destructive'],
+            ['redis_get_info', 'read'],
+            ['redis_get_key', 'read'],
+            ['redis_remove_ttl', 'write'],
+            ['redis_rename_key', 'destructive'],
+            ['redis_scan_keys', 'browse'],
+            ['redis_set_hash_field', 'write'],
+            ['redis_set_key', 'write'],
+            ['redis_set_ttl', 'write'],
+            ['redis_zadd', 'write']
+        ]);
+        for (const t of tools) {
+            expect(Object.keys(t).sort()).toEqual([
+                'description',
+                'inputSchema',
+                'level',
+                'name',
+                'run'
+            ]);
+        }
+    });
+
+    test('snapshot of names, Levels and input JSON Schemas', () => {
+        expect(
+            tools.map((t) => ({
+                name: t.name,
+                level: t.level,
+                input: z.toJSONSchema(z.object(t.inputSchema), { io: 'input' })
+            }))
+        ).toMatchSnapshot();
+    });
+
+    test('input schemas are built with the host zod', () => {
+        const shape = tool('redis_get_key').inputSchema;
+        expect(shape.key).toBeInstanceOf(z.ZodType);
+        expect(z.object(shape).safeParse({ connectionId: 'x' }).success).toBe(
+            false
+        );
+    });
+
+    test('connectionOf returns the connectionId argument', () => {
+        expect(connectionOf({ connectionId: 'plain', key: 'k' })).toBe('plain');
+    });
+
+    describe('every tool runs against a plain Connection', () => {
+        test('set_key, get_key and scan_keys', async () => {
+            expect(
+                await call('redis_set_key', {
+                    key: `${K}s`,
+                    type: 'string',
+                    value: 'hello',
+                    ttl: 0
+                })
+            ).toEqual({ key: `${K}s`, type: 'string', written: true });
+
+            expect(await call('redis_get_key', { key: `${K}s` })).toEqual({
+                key: `${K}s`,
+                type: 'string',
+                ttl: -1,
+                size: expect.objectContaining({ length: 5 }),
+                value: 'hello',
+                truncated: false
+            });
+
+            expect(
+                await call('redis_scan_keys', { pattern: `${K}*`, count: 10 })
+            ).toEqual({ keys: [`${K}s`], truncated: false });
+        });
+
+        test('set_ttl and remove_ttl', async () => {
+            await redis('plain', ['SET', `${K}t`, 'v']);
+
+            expect(
+                await call('redis_set_ttl', { key: `${K}t`, seconds: 100 })
+            ).toEqual({ key: `${K}t`, ttl: 100, applied: true });
+            expect(await call('redis_remove_ttl', { key: `${K}t` })).toEqual({
+                key: `${K}t`,
+                removed: true
+            });
+            expect((await call('redis_get_key', { key: `${K}t` })).ttl).toBe(
+                -1
+            );
+        });
+
+        test('zadd and set_hash_field', async () => {
+            expect(
+                await call('redis_zadd', {
+                    key: `${K}z`,
+                    members: [{ member: 'a', score: 1 }]
+                })
+            ).toEqual({ key: `${K}z`, added: 1 });
+            expect(
+                await call('redis_set_hash_field', {
+                    key: `${K}h`,
+                    field: 'f',
+                    value: 'v'
+                })
+            ).toEqual({ key: `${K}h`, field: 'f', written: true });
+            expect(
+                (await call('redis_get_key', { key: `${K}h` })).value
+            ).toEqual({ f: 'v' });
+        });
+
+        test('rename_key and delete_key', async () => {
+            await redis('plain', ['SET', `${K}a`, 'v']);
+
+            expect(
+                await call('redis_rename_key', {
+                    key: `${K}a`,
+                    newKey: `${K}b`
+                })
+            ).toEqual({ key: `${K}a`, newKey: `${K}b`, renamed: true });
+            expect(await call('redis_delete_key', { key: `${K}b` })).toEqual({
+                key: `${K}b`,
+                deleted: true
+            });
+            expect(await call('redis_delete_key', { key: `${K}b` })).toEqual({
+                key: `${K}b`,
+                deleted: false
+            });
+        });
+
+        test('get_info, whole and one section', async () => {
+            const all = await call('redis_get_info', {});
+            expect(all.server.redis_version).toMatch(/^\d+\.\d+/);
+
+            const memory = await call('redis_get_info', { section: 'memory' });
+            expect(Object.keys(memory)).toEqual(['memory']);
+        });
+    });
+
+    test('cuts long strings and big collections, with truncated: true', async () => {
+        await redis('plain', ['SET', `${K}big`, 'x'.repeat(5000)]);
+        const items = Array.from({ length: 150 }, (_, i) => `m${i}`);
+        await redis('plain', ['RPUSH', `${K}list`, ...items]);
+
+        const big = await call('redis_get_key', { key: `${K}big` });
+        expect(big.value).toHaveLength(4096);
+        expect(big.truncated).toBe(true);
+
+        const list = await call('redis_get_key', { key: `${K}list` });
+        expect(list.value).toHaveLength(100);
+        expect(list.truncated).toBe(true);
+        expect(JSON.parse(JSON.stringify(list))).toEqual(list);
+    });
+
+    test.each([
+        ['redis_set_key', { type: 'string', value: 'v', ttl: 0 }],
+        ['redis_delete_key', {}]
+    ])('%s on a Read-only connection throws', async (name, args) => {
+        await redis('plain', ['SET', `${K}ro`, 'kept']);
+
+        await expect(
+            tool(name).run({ connectionId: 'locked', key: `${K}ro`, ...args })
+        ).rejects.toThrow("Connection 'locked' is read-only");
+        expect((await call('redis_get_key', { key: `${K}ro` })).value).toBe(
+            'kept'
+        );
+    });
+
+    test('reads still run on a Read-only connection', async () => {
+        await redis('plain', ['SET', `${K}ro`, 'kept']);
+
+        const data = await tool('redis_get_key').run({
+            connectionId: 'locked',
+            key: `${K}ro`
+        });
+        expect(data.value).toBe('kept');
+    });
+
+    test('an unknown Connection id throws naming only the id', async () => {
+        await expect(
+            tool('redis_get_key').run({ connectionId: 'nope', key: 'k' })
+        ).rejects.toThrow("Connection 'nope' not found");
+    });
+
+    test.each([
+        ['redis_get_info', {}],
+        ['redis_get_key', { key: 'k' }]
+    ])('%s errors are scrubbed of Connection config', async (name, args) => {
+        const error = await tool(name)
+            .run({ connectionId: 'unreachable', ...args })
+            .then(
+                () => null,
+                (e) => e
+            );
+
+        expect(error).toBeInstanceOf(Error);
+        for (const secret of [
+            '127.0.0.1',
+            '6399',
+            'embed-user',
+            'embed-secret-pw'
+        ]) {
+            expect(error.message).not.toContain(secret);
+        }
+    });
+
+    test('importing the entry loads neither better-sqlite3 nor its own zod', () => {
+        const out = execFileSync(
+            process.execPath,
+            [
+                '-e',
+                `require('./embed');
+                const loaded = Object.keys(require.cache);
+                console.log(JSON.stringify({
+                    sqlite: loaded.some((f) => f.includes('better-sqlite3') || f.endsWith('services/database.js')),
+                    zod: loaded.some((f) => f.includes('node_modules/zod/'))
+                }));`
+            ],
+            { cwd: ROOT, encoding: 'utf8' }
+        );
+        expect(JSON.parse(out)).toEqual({ sqlite: false, zod: false });
+    });
+
+    test.each([
+        [undefined, 'redis-cli'],
+        ['/opt/own/redis-cli', '/opt/own/redis-cli']
+    ])('redis-cli path %s ignores REDIS_CLI_PATH', (option, expected) => {
+        const out = execFileSync(
+            process.execPath,
+            [
+                '-e',
+                `require('./embed').createEmbed({
+                        z: require('zod').z,
+                        getConnection: () => undefined,
+                        redisCliPath: ${JSON.stringify(option)}
+                    });
+                    console.log(require('./services/connectionLookup').redisCliPath());`
+            ],
+            {
+                cwd: ROOT,
+                encoding: 'utf8',
+                env: { ...process.env, REDIS_CLI_PATH: '/from/env' }
+            }
+        );
+        expect(out.trim()).toBe(expected);
+    });
+});

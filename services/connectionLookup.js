@@ -7,9 +7,9 @@
 const sqliteLookup = (id) => require('./database').findConnectionConfig(id);
 
 let lookup = sqliteLookup;
-// Read from the environment once, at load, for Redis Deck's own scripts;
-// start-up and the Embedding API set it explicitly.
-let cliPath = process.env.REDIS_CLI_PATH || 'redis-cli';
+// Redis Deck's start-up sets it from REDIS_CLI_PATH; the Embedding API from
+// its option. Never read from the environment here.
+let cliPath = 'redis-cli';
 
 // -> the lookup it replaces.
 function setConnectionLookup(fn) {
