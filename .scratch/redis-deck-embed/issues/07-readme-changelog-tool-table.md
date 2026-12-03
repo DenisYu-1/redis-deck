@@ -4,7 +4,7 @@
 
 **Blocked by:** 05, 06
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] README has an embed section: the contract, the Level ladder, Tier (`local`, `staging`, `production`; missing or unknown is `local`), and `connectionOf`
 - [ ] README lists the host's duties: rebuild native modules for its Electron, unpack `redis-cli/**` from asar and sign it with the app
