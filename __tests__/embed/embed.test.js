@@ -501,4 +501,43 @@ describe('Embedding API', () => {
             expect(JSON.parse(out)).toEqual({ listed: 1, sqlite: false });
         });
     });
+
+    describe('with a redis-cli bundled for this platform', () => {
+        const dir = path.join(
+            ROOT,
+            'redis-cli',
+            `${process.platform}-${process.arch}`
+        );
+        const bundled = path.join(dir, 'redis-cli');
+        beforeAll(() => {
+            fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(bundled, '');
+        });
+        afterAll(() =>
+            fs.rmSync(path.join(ROOT, 'redis-cli'), {
+                recursive: true,
+                force: true
+            })
+        );
+
+        test.each([
+            [undefined, bundled],
+            ['/opt/own/redis-cli', '/opt/own/redis-cli']
+        ])('redis-cli path %s', (option, expected) => {
+            const out = execFileSync(
+                process.execPath,
+                [
+                    '-e',
+                    `require('./embed').createEmbed({
+                        z: require('zod').z,
+                        getConnection: () => undefined,
+                        redisCliPath: ${JSON.stringify(option)}
+                    });
+                    console.log(require('./services/connectionLookup').redisCliPath());`
+                ],
+                { cwd: ROOT, encoding: 'utf8' }
+            );
+            expect(out.trim()).toBe(expected);
+        });
+    });
 });

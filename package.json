@@ -73,6 +73,12 @@
     "peerDependencies": {
         "zod": "^4"
     },
+    "files": [
+        "embed.js",
+        "services/",
+        "guards/",
+        "redis-cli/"
+    ],
     "main": "electron/main.js",
     "exports": {
         ".": "./electron/main.js",

@@ -81,11 +81,14 @@ jobs:
                 include:
                     - runner: macos-latest # Apple Silicon (arm64)
                       arch: arm64
+                      platform: darwin
                     - runner: macos-15-intel # Intel (x64); macos-13 is retired by GitHub
                       arch: x64
+                      platform: darwin
                     # ubuntu-22.04 (glibc 2.35) rather than latest, so the AppImage runs on older distros.
                     - runner: ubuntu-22.04
                       arch: x64
+                      platform: linux
         runs-on: ${{ matrix.runner }}
         env:
             VERSION: ${{ needs.release.outputs.version }}
@@ -127,6 +130,14 @@ jobs:
               if: runner.os == 'Linux'
               run: xvfb-run -a node scripts/smoke-packaged.js dist-electron/linux-unpacked/redis-deck
 
+            # The package tarball ships it for the Embedding API (release-package job).
+            - name: Keep the built redis-cli
+              uses: actions/upload-artifact@v4
+              with:
+                  name: redis-cli-${{ matrix.platform }}-${{ matrix.arch }}
+                  path: build/redis-cli/
+                  if-no-files-found: error
+
             - name: Upload dmg to release
               if: runner.os == 'macOS'
               run: gh release upload "v${VERSION}" dist-electron/*.dmg --clobber
@@ -134,3 +145,42 @@ jobs:
             - name: Upload AppImage to release
               if: runner.os == 'Linux'
               run: gh release upload "v${VERSION}" dist-electron/*.AppImage --clobber
+
+    release-package:
+        needs: [release, installers]
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        env:
+            VERSION: ${{ needs.release.outputs.version }}
+            GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  ref: v${{ needs.release.outputs.version }}
+
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: '22'
+
+            - uses: actions/download-artifact@v4
+              with:
+                  pattern: redis-cli-*
+                  path: artifacts
+
+            # redis-cli/<platform>-<arch>/, the layout embed.js looks up; artifacts drop the exec bit.
+            - name: Lay out the bundled redis-cli builds
+              run: |
+                  for dir in artifacts/redis-cli-*; do
+                    target="redis-cli/${dir#artifacts/redis-cli-}"
+                    mkdir -p redis-cli
+                    mv "$dir" "$target"
+                    chmod +x "$target/redis-cli"
+                  done
+                  ls -R redis-cli
+
+            - name: Pack and upload the tarball to release
+              run: |
+                  yarn pack --filename "redis-deck-${VERSION}.tgz"
+                  gh release upload "v${VERSION}" "redis-deck-${VERSION}.tgz" --clobber
