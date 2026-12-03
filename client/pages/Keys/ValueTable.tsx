@@ -7,6 +7,8 @@ interface Props {
     activeId: string | null;
     onPick: (id: string) => void;
     detail?: ReactNode;
+    /** Per-row controls (Item Edit / Delete), shown on hover. */
+    rowActions?: (row: ValueRow) => ReactNode;
 }
 
 const HEAD: Record<string, string[]> = {
@@ -38,7 +40,15 @@ function Cells({ type, row }: { type: string; row: ValueRow }) {
     );
 }
 
-export function ValueTable({ type, rows, activeId, onPick, detail }: Props) {
+export function ValueTable({
+    type,
+    rows,
+    activeId,
+    onPick,
+    detail,
+    rowActions
+}: Props) {
+    const cols = (HEAD[type] ?? []).length + (rowActions ? 1 : 0);
     return (
         <table className="vtable">
             <thead>
@@ -46,6 +56,7 @@ export function ValueTable({ type, rows, activeId, onPick, detail }: Props) {
                     {(HEAD[type] ?? []).map((h) => (
                         <th key={h}>{h}</th>
                     ))}
+                    {rowActions && <th aria-label="Actions" />}
                 </tr>
             </thead>
             <tbody>
@@ -60,12 +71,13 @@ export function ValueTable({ type, rows, activeId, onPick, detail }: Props) {
                             }}
                         >
                             <Cells type={type} row={r} />
+                            {rowActions && (
+                                <td className="iact">{rowActions(r)}</td>
+                            )}
                         </tr>
                         {activeId === r.id && detail && (
                             <tr className="vdetail">
-                                <td colSpan={(HEAD[type] ?? []).length}>
-                                    {detail}
-                                </td>
+                                <td colSpan={cols}>{detail}</td>
                             </tr>
                         )}
                     </Fragment>

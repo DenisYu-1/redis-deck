@@ -4,6 +4,7 @@ import {
     addMember,
     copyKey,
     deleteKey,
+    editItem,
     renameKey,
     saveKey,
     setTTL
@@ -11,10 +12,18 @@ import {
 import { useAppStore } from '@/store/useAppStore';
 import type { KeyDetails } from '@/types';
 import { showToast } from '@/utils/toast';
+import { ListAddItem } from './ListAddItem';
 import { parseTtlInput } from './writeInputs';
 
 type Dialog =
-    'rename' | 'copy' | 'ttl' | 'delete' | 'edit' | 'field' | 'member';
+    | 'rename'
+    | 'copy'
+    | 'ttl'
+    | 'delete'
+    | 'edit'
+    | 'field'
+    | 'member'
+    | 'setItem';
 
 interface Props {
     keyName: string;
@@ -62,6 +71,14 @@ export function KeyActions({ keyName, details, onChanged }: Props) {
                 {details.type === 'string' && btn('edit', 'Edit value')}
                 {details.type === 'hash' && btn('field', 'Add field')}
                 {details.type === 'zset' && btn('member', 'Add member')}
+                {details.type === 'list' && (
+                    <ListAddItem
+                        keyName={keyName}
+                        disabled={readOnly}
+                        onAdded={() => finish('Added item')}
+                    />
+                )}
+                {details.type === 'set' && btn('setItem', 'Add member')}
                 {btn('delete', 'Delete', true)}
             </div>
             {open === 'rename' && (
@@ -207,6 +224,19 @@ export function KeyActions({ keyName, details, onChanged }: Props) {
                             env
                         );
                         return finish(`Added ${member}`);
+                    }}
+                />
+            )}
+            {open === 'setItem' && (
+                <FormModal
+                    title="Add set member"
+                    submitLabel="Add"
+                    onClose={close}
+                    fields={[{ name: 'value', label: 'Member', mono: true }]}
+                    onSubmit={async ({ value = '' }) => {
+                        if (!value) return 'Member is required';
+                        await editItem(keyName, 'add', { value }, env);
+                        return finish(`Added ${value}`);
                     }}
                 />
             )}
