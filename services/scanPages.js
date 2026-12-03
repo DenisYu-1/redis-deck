@@ -1,6 +1,6 @@
 // One scan page at a time for jobs (SPEC R7): memory stays constant.
 const { scanClusterNodes } = require('./redis');
-const { getConnectionConfig } = require('./database');
+const { connectionConfig } = require('./connectionLookup');
 const { scanBudget } = require('./scanBudget');
 
 const nodeFailure = (failedNodes) =>
@@ -13,7 +13,7 @@ const nodeFailure = (failedNodes) =>
 
 // onPage(page) runs per page; it may return false to stop early.
 async function scanPages(env, { pattern, type }, cancelled, onPage) {
-    const { maxCount } = scanBudget(getConnectionConfig(env)?.tier);
+    const { maxCount } = scanBudget(connectionConfig(env)?.tier);
     let cursors = ['0'];
     let hasMore = true;
     while (hasMore && !cancelled()) {

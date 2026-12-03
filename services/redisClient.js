@@ -1,11 +1,13 @@
 const { createClient } = require('redis');
-const { getConnectionConfig } = require('./database');
+const { connectionConfig, configFingerprint } = require('./connectionLookup');
 
 // Persistent node-redis clients, one per saved connection, lazily opened and
 // reused. Used only for hot loops (SCAN) where spawning a redis-cli process per
 // call is the bottleneck. Everything else still goes through services/redis.js.
+// A client is keyed by Connection id plus the fingerprint of its config: a
+// changed config opens a new client and closes the old one.
 // ponytail: no pool, no eviction — a handful of long-lived sockets for a UI tool.
-const clients = new Map(); // connectionId -> Promise<RedisClient>
+const clients = new Map(); // connectionId -> { fingerprint, connecting: Promise<RedisClient> }
 
 function makeClient(cfg) {
     // Retry only a connection that has worked: a first connect that fails must
@@ -36,20 +38,23 @@ function makeClient(cfg) {
 }
 
 async function getClient(connectionId) {
+    const cfg = connectionConfig(connectionId);
+    const fingerprint = configFingerprint(cfg);
     const existing = clients.get(connectionId);
-    if (existing) {
+    if (existing?.fingerprint === fingerprint) {
         try {
-            const client = await existing;
+            const client = await existing.connecting;
             if (client.isOpen) {
                 return client;
             }
         } catch {
             // fell over while connecting last time — rebuild below
         }
-        clients.delete(connectionId);
+    }
+    if (clients.get(connectionId) !== existing) {
+        return getClient(connectionId); // another call rebuilt it meanwhile
     }
 
-    const cfg = getConnectionConfig(connectionId);
     const client = makeClient(cfg);
     const connecting = client.connect().then(() => {
         // Don't let an idle client socket keep the process (or a test run) alive.
@@ -58,13 +63,30 @@ async function getClient(connectionId) {
         }
         return client;
     });
-    clients.set(connectionId, connecting);
+    clients.set(connectionId, { fingerprint, connecting });
+    // A client of a stale config is closed alongside.
+    const closing = existing && closeEntry(existing);
 
     try {
         return await connecting;
     } catch (err) {
-        clients.delete(connectionId);
+        if (clients.get(connectionId)?.connecting === connecting) {
+            clients.delete(connectionId);
+        }
         throw err;
+    } finally {
+        await closing;
+    }
+}
+
+async function closeEntry({ connecting }) {
+    try {
+        const client = await connecting;
+        if (client.isOpen) {
+            await client.close();
+        }
+    } catch {
+        // never connected or already gone
     }
 }
 
@@ -72,16 +94,8 @@ async function getClient(connectionId) {
 async function dropClient(connectionId) {
     const existing = clients.get(connectionId);
     clients.delete(connectionId);
-    if (!existing) {
-        return;
-    }
-    try {
-        const client = await existing;
-        if (client.isOpen) {
-            await client.close();
-        }
-    } catch {
-        // never connected or already gone
+    if (existing) {
+        await closeEntry(existing);
     }
 }
 

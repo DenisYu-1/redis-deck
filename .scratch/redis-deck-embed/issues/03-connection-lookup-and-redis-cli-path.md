@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] One lookup supplies Connection config to the whole tool path; SQLite is only its Redis Deck implementation
 - [ ] The redis-cli path is set once and read from module state; no env read on the tool path
