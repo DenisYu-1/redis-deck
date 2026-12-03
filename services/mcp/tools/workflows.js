@@ -39,7 +39,7 @@ const toInput = (input) => ({
 
 const listWorkflows = {
     name: 'list_workflows',
-    access: 'read',
+    level: 'browse',
     description:
         'List the Workflows (prepared plan/run actions) with their inputs. Use the fullId with plan_workflow and run_workflow.',
     inputSchema: {},
@@ -59,7 +59,7 @@ const listWorkflows = {
 
 const planWorkflow = {
     name: 'plan_workflow',
-    access: 'read',
+    level: 'read',
     description:
         'Dry-run a Workflow: validates the inputs and says what run_workflow would do, without changing Redis.',
     inputSchema: { connectionId, fullId, inputs },
@@ -77,7 +77,7 @@ const planWorkflow = {
 // A failed run is still recorded in the run history, then fails the call.
 const runWorkflow = {
     name: 'run_workflow',
-    access: 'write',
+    level: 'destructive',
     target: workflowTarget,
     description:
         'Run a Workflow on a Connection. It may change Redis; use plan_workflow first to preview.',

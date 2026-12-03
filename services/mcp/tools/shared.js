@@ -8,4 +8,8 @@ const connectionId = z.string().describe('Connection id from list_connections');
 const keyTarget = { label: 'Key', of: (args) => args.key };
 const workflowTarget = { label: 'Workflow', of: (args) => args.fullId };
 
-module.exports = { connectionId, keyTarget, workflowTarget };
+// What a tool needs (ADR 0007): browse < read < write < destructive.
+const LEVELS = ['browse', 'read', 'write', 'destructive'];
+const writes = (tool) => LEVELS.indexOf(tool.level) >= LEVELS.indexOf('write');
+
+module.exports = { connectionId, keyTarget, workflowTarget, writes };

@@ -8,7 +8,7 @@
 //   clientName                    logged instead of the handshake's name
 //   maxCalls, onCall, onLimit     see callMeter.js
 //   onWrite(card)                 what became of a write (see writeGate.js)
-// Each tool: { name, description, access: 'read' | 'write', inputSchema
+// Each tool: { name, description, level (tools/shared.js), inputSchema
 // (zod raw shape), run(args, ctx) -> JSON-able result }; a write also has
 // target (tools/shared.js), the Key or Workflow it names. Throwing fails the
 // call with a message scrubbed of Connection config.
@@ -24,6 +24,7 @@ const { createApprovals } = require('./approvals');
 const { meterCalls, OUTCOME } = require('./callMeter');
 const { recordActivity, clientLabel, RESULTS } = require('../aiActivity');
 const { blockedReason, writeGate } = require('./writeGate');
+const { writes } = require('./tools/shared');
 
 const denyAll = async () => 'deny';
 
@@ -60,7 +61,10 @@ function createMcpServer({
             {
                 description: tool.description,
                 inputSchema: tool.inputSchema,
-                annotations: { readOnlyHint: tool.access === 'read' }
+                annotations: {
+                    readOnlyHint: !writes(tool),
+                    destructiveHint: tool.level === 'destructive'
+                }
             },
             (args) => invokeTagged(tool, args ?? {}, ctx)
         );
@@ -149,7 +153,7 @@ async function invokeTagged(tool, args, ctx) {
 // -> [outcome (one of RESULTS), MCP tool result]
 async function invoke(tool, args, ctx) {
     const started = ctx.clock();
-    const gate = tool.access === 'read' ? null : writeGate(tool, args, ctx);
+    const gate = writes(tool) ? writeGate(tool, args, ctx) : null;
     const refuse = (outcome, text) => {
         logActivity(tool, args, ctx, started, outcome, { error: text });
         // A denied write needs no reason on its card: the user knows.

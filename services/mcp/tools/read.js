@@ -21,7 +21,7 @@ const { connectionId } = require('./shared');
 
 const listConnections = {
     name: 'list_connections',
-    access: 'read',
+    level: 'browse',
     description:
         'List saved Redis Connections: id (pass it as connectionId to other tools), name, Tier, and whether writes are blocked (readOnly) or need user approval (confirmWrites).',
     inputSchema: {},
@@ -41,7 +41,7 @@ const listConnections = {
 
 const scanKeys = {
     name: 'scan_keys',
-    access: 'read',
+    level: 'browse',
     description: `Find Keys matching a Redis glob Key pattern (SCAN MATCH). Returns at most count Keys (max ${MAX_SCAN_KEYS}); truncated: true means more may exist, so narrow the pattern.`,
     inputSchema: {
         connectionId,
@@ -111,7 +111,7 @@ function truncate(value) {
 
 const getKey = {
     name: 'get_key',
-    access: 'read',
+    level: 'read',
     description: `Read one Key: type, TTL in seconds (-1 = no expiry), size ({ bytes, length }) and value. Strings are cut at ${MAX_VALUE_CHARS} characters and collections at ${MAX_VALUE_ITEMS} items; truncated: true says so.`,
     inputSchema: {
         connectionId,
@@ -134,7 +134,7 @@ const getKey = {
 
 const getInfo = {
     name: 'get_info',
-    access: 'read',
+    level: 'read',
     description:
         'Redis INFO for a Connection, parsed into sections (server, clients, memory, stats, replication, keyspace, ...). Pass section to get only one.',
     inputSchema: {
