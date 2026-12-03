@@ -2,6 +2,7 @@
 // and call, so a --mcp process applies a change without a restart.
 const { getDatabase } = require('../database');
 const tools = require('./tools');
+const { writes } = require('./tools/shared');
 
 const SETTING = 'mcp_tool_switches';
 // run_workflow runs arbitrary Workflows, so it starts off.
@@ -24,7 +25,7 @@ function listToolSwitches() {
     return tools.map((t) => ({
         name: t.name,
         description: t.description,
-        write: t.access === 'write',
+        write: writes(t),
         enabled: isToolEnabled(t.name, overrides)
     }));
 }

@@ -13,7 +13,7 @@ Classification (agreed, see ADR 0007):
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] No tool definition carries `access` any more; each carries one `level` from the ladder above
 - [ ] `readOnlyHint` is true for browse and read; `destructiveHint` is true for destructive

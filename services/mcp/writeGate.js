@@ -7,6 +7,7 @@ const { findConnection } = require('../connectionLookup');
 const { getAiAccess } = require('../aiAccess');
 const { RESULTS } = require('../aiActivity');
 const { checkWrite } = require('../../guards/writeGuard');
+const { writes } = require('./tools/shared');
 
 // checkWrite's status when the write needs the user's confirmation. That is
 // for people in the app only (ADR 0005); for AI clients and the AI assistant AI
@@ -50,7 +51,7 @@ function blockedReason(tool, args) {
     if (hiddenFrom(args)) {
         return `Connection '${args.connectionId}' is not available: AI access "See keys" is off`;
     }
-    return tool.access === 'read' ? null : writeBlock(tool, args);
+    return writes(tool) ? writeBlock(tool, args) : null;
 }
 
 // The approval request of one write call: what the approver is asked.
