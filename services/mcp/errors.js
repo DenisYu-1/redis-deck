@@ -2,7 +2,7 @@
 // (host, port, user, password), node-redis socket details or URLs, so every
 // config value of the Connection is scrubbed before the message leaves the
 // process: as written, URL-encoded and JSON-escaped.
-const { getConnection } = require('../database');
+const { findConnection } = require('../connectionLookup');
 
 const MASK = '***';
 const TEXT_FIELDS = ['host', 'username', 'password'];
@@ -19,7 +19,7 @@ function connectionOf(connectionId) {
         return null;
     }
     try {
-        return getConnection(connectionId) ?? null;
+        return findConnection(connectionId) ?? null;
     } catch {
         return null;
     }

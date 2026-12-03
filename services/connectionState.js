@@ -37,19 +37,23 @@ function limitCli(connectionId, spawn) {
     });
 }
 
-// Topology cache (SPEC R3): CLUSTER NODES per Connection id, kept 30 s.
+// Topology cache (SPEC R3): CLUSTER NODES per Connection id, kept 30 s. The
+// fingerprint of the Connection's config is part of the key: a changed config
+// never gets the Node list of the old one.
 const TOPOLOGY_TTL_MS = 30000;
-const topologyCache = new Map(); // connectionId -> { nodes, at }
+const topologyCache = new Map(); // connectionId -> { fingerprint, nodes, at }
 
-function cachedTopology(connectionId) {
+function cachedTopology(connectionId, fingerprint) {
     const cached = topologyCache.get(connectionId);
-    return cached && Date.now() - cached.at < TOPOLOGY_TTL_MS
+    return cached &&
+        cached.fingerprint === fingerprint &&
+        Date.now() - cached.at < TOPOLOGY_TTL_MS
         ? cached.nodes
         : null;
 }
 
-function cacheTopology(connectionId, nodes) {
-    topologyCache.set(connectionId, { nodes, at: Date.now() });
+function cacheTopology(connectionId, nodes, fingerprint) {
+    topologyCache.set(connectionId, { fingerprint, nodes, at: Date.now() });
 }
 
 function dropTopology(connectionId) {

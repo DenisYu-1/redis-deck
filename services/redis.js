@@ -1,6 +1,10 @@
 // Called as childProcess.execFile (not destructured) so tests can count spawns.
 const childProcess = require('child_process');
-const { getConnectionConfig } = require('./database');
+const {
+    connectionConfig,
+    configFingerprint,
+    redisCliPath
+} = require('./connectionLookup');
 const { getClient } = require('./redisClient');
 const { scanBudget } = require('./scanBudget');
 const {
@@ -91,7 +95,7 @@ function runRedisCli(
 function spawnRedisCli(args, input, timeout) {
     return new Promise((resolve, reject) => {
         const child = childProcess.execFile(
-            process.env.REDIS_CLI_PATH || 'redis-cli',
+            redisCliPath(),
             args,
             { encoding: 'utf8', timeout, maxBuffer: 64 * 1024 * 1024 },
             (err, stdout, stderr) => {
@@ -258,7 +262,7 @@ async function execRedisCommand(
     nodeOverride = null,
     options = {}
 ) {
-    const config = getConnectionConfig(connectionId);
+    const config = connectionConfig(connectionId);
     try {
         return await runCommand(
             command,
@@ -277,7 +281,7 @@ async function execRedisCommand(
 // Run one command given as an argv array (no quoting/escaping to get wrong)
 // and return the parsed JSON reply. Redis errors (incl. MOVED) are thrown.
 async function execArgv(argv, connectionId, nodeOverride = null) {
-    const config = getConnectionConfig(connectionId);
+    const config = connectionConfig(connectionId);
     const args = [
         ...connArgs(config, nodeOverride),
         '--json',
@@ -309,7 +313,7 @@ async function execArgv(argv, connectionId, nodeOverride = null) {
 // command has a Key. RESP2, so maps stay flat arrays and doubles stay text.
 // -> stdout as redis-cli printed it. Logs nothing.
 async function execArgvRedirected(argv, connectionId, nodeOverride = null) {
-    const config = getConnectionConfig(connectionId);
+    const config = connectionConfig(connectionId);
     const flags = ['-c', '-2', '--json'];
     try {
         return await runRedisCli(
@@ -346,7 +350,7 @@ async function execArgvBatch(commands, connectionId, nodeOverride = null) {
     if (commands.length === 0) {
         return [];
     }
-    const config = getConnectionConfig(connectionId);
+    const config = connectionConfig(connectionId);
     console.log(
         `redis-cli [${connectionId}]: ${commands.length} batched commands`
     );
@@ -427,7 +431,7 @@ function parseRedisInfo(infoString) {
 // Check if Redis is running in cluster mode
 async function isClusterMode(connectionId) {
     try {
-        const config = getConnectionConfig(connectionId);
+        const config = connectionConfig(connectionId);
         return config.cluster === 1 || config.cluster === true;
     } catch (error) {
         console.error('Error checking cluster mode:', error);
@@ -438,7 +442,8 @@ async function isClusterMode(connectionId) {
 // The master Nodes of a clustered Connection, cached. Throws when the cluster
 // cannot be asked.
 async function fetchClusterNodes(connectionId, options) {
-    const cached = cachedTopology(connectionId);
+    const fingerprint = configFingerprint(connectionConfig(connectionId));
+    const cached = cachedTopology(connectionId, fingerprint);
     if (cached) {
         return cached;
     }
@@ -482,14 +487,14 @@ async function fetchClusterNodes(connectionId, options) {
     const resolved = (masterNodes.length > 0 ? masterNodes : nodes).sort(
         (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
     );
-    cacheTopology(connectionId, resolved);
+    cacheTopology(connectionId, resolved, fingerprint);
     return resolved;
 }
 
 // Get cluster nodes if in cluster mode
 async function getClusterNodes(connectionId) {
     try {
-        const config = getConnectionConfig(connectionId);
+        const config = connectionConfig(connectionId);
 
         if (!config.cluster) {
             return [
@@ -544,7 +549,7 @@ async function scanClusterNodes(
     // Tier load budget (SPEC R8): cap COUNT, and pause before every hop that
     // continues a scan (cursor '0' starts one, so a fresh search isn't delayed).
     const { pauseMs, maxCount } = scanBudget(
-        getConnectionConfig(connectionId)?.tier
+        connectionConfig(connectionId)?.tier
     );
     count = Math.min(count, maxCount);
     const pause = (cursor) =>
@@ -654,7 +659,7 @@ async function execRedisPipelinedCommands(
     connectionId,
     nodeOverride = null
 ) {
-    const config = getConnectionConfig(connectionId);
+    const config = connectionConfig(connectionId);
     const args = connArgs(config, nodeOverride);
 
     console.log(

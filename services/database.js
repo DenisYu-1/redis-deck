@@ -169,12 +169,11 @@ function updateConnectionOrder(connectionIds) {
     return true;
 }
 
-// Generate a config object compatible with the Redis client
-function getConnectionConfig(id) {
+// A saved Connection as the Connection lookup's config, or undefined.
+function findConnectionConfig(id) {
     const connection = getConnection(id);
-
     if (!connection) {
-        throw new Error(`Connection '${id}' not found`);
+        return undefined;
     }
 
     return {
@@ -186,6 +185,15 @@ function getConnectionConfig(id) {
         cluster: connection.cluster === 1,
         ...safetyFields(connection)
     };
+}
+
+// Generate a config object compatible with the Redis client
+function getConnectionConfig(id) {
+    const config = findConnectionConfig(id);
+    if (!config) {
+        throw new Error(`Connection '${id}' not found`);
+    }
+    return config;
 }
 
 // Get database instance for direct queries (e.g., stats collector)
@@ -201,6 +209,7 @@ module.exports = {
     deleteConnection,
     updateConnectionOrder,
     getConnectionConfig,
+    findConnectionConfig,
     safetyFields,
     normalizeTier,
     getDatabase,
