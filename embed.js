@@ -4,6 +4,8 @@
 // scrubbed of Connection config; nothing else. Reads no environment variable
 // and never loads SQLite or its own zod. One instance per process: it sets
 // the process-wide Connection lookup and redis-cli path.
+const fs = require('fs');
+const path = require('path');
 const {
     setConnectionLookup,
     setRedisCliPath
@@ -47,11 +49,23 @@ function lend(def, z) {
     };
 }
 
+// The release tarball ships redis-cli/<platform>-<arch>/redis-cli; a platform
+// with none (Windows, a git checkout) uses redis-cli on PATH.
+function bundledRedisCli() {
+    const bin = path.join(
+        __dirname,
+        'redis-cli',
+        `${process.platform}-${process.arch}`,
+        'redis-cli'
+    );
+    return fs.existsSync(bin) ? bin : undefined;
+}
+
 // getConnection(id) -> { host, port, username?, password?, tls, verifyTls?,
 // cluster, db?, tier, readOnly } | undefined; called on every tool call.
 function createEmbed({ z, getConnection, redisCliPath }) {
     setConnectionLookup(getConnection);
-    setRedisCliPath(redisCliPath);
+    setRedisCliPath(redisCliPath || bundledRedisCli());
     return {
         tools: [...readTools, ...writeTools]
             .filter((def) => KEY_TOOLS.has(def.name))

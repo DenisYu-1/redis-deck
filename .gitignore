@@ -25,3 +25,6 @@ dump.rdb
 # bundled redis-cli build output
 build/
 dist-electron/
+
+# bundled redis-cli per platform, put in place by the release workflow
+/redis-cli/

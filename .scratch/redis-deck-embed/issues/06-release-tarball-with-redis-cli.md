@@ -4,7 +4,7 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The package has a `files` whitelist: server-side code the embed path needs, plus `redis-cli/`; no client, dist, electron or design files
 - [ ] Each installer job also keeps its built redis-cli (with its OpenSSL libraries) as a workflow artifact
