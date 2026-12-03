@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 (the wrapper decides by Level)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `list_connections` run returns every Connection; the wrapper drops those with AI access "See keys" off
 - [ ] `get_key` run returns the value (cut to size); the wrapper applies hidden fields and drops the value when "See values" is off

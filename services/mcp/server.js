@@ -25,6 +25,8 @@ const { meterCalls, OUTCOME } = require('./callMeter');
 const { recordActivity, clientLabel, RESULTS } = require('../aiActivity');
 const { blockedReason, writeGate } = require('./writeGate');
 const { writes } = require('./tools/shared');
+const { aiView } = require('./aiView');
+const { maskValue } = require('../hiddenFields');
 
 const denyAll = async () => 'deny';
 
@@ -48,6 +50,8 @@ function createMcpServer({
             timeoutMs: approvalTimeoutMs
         }),
         clock,
+        // Hidden fields, applied inside get_key before its cut.
+        maskValue,
         onWrite,
         metered: Boolean(maxCalls || onCall),
         // AI client name (for dialogs and logs): the host's, else the one
@@ -167,7 +171,7 @@ async function invoke(tool, args, ctx) {
     const refusal = await gate?.ask();
     if (refusal) return refuse(refusal.outcome, refusal.text);
     try {
-        const data = await tool.run(args, ctx);
+        const data = aiView(tool, args, await tool.run(args, ctx));
         logActivity(tool, args, ctx, started, RESULTS.ok, { response: data });
         gate?.ran({ data });
         const content = [{ type: 'text', text: JSON.stringify(data) }];
