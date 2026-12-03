@@ -33,7 +33,7 @@
         "react-router-dom": "^7.18.7",
         "react-window": "^2.5.3",
         "redis": "^6.4.0",
-        "zod": "^4.6.7",
+        "zod": "^4",
         "zustand": "^5.1.0"
     },
     "devDependencies": {
@@ -75,8 +75,20 @@
     },
     "files": [
         "embed.js",
-        "services/",
-        "guards/",
+        "guards/writeGuard.js",
+        "services/connectionLookup.js",
+        "services/connectionState.js",
+        "services/dataDir.js",
+        "services/keyStore.js",
+        "services/redis.js",
+        "services/redisClient.js",
+        "services/scanBudget.js",
+        "services/workflows.js",
+        "services/mcp/errors.js",
+        "services/mcp/tools/read.js",
+        "services/mcp/tools/shared.js",
+        "services/mcp/tools/workflows.js",
+        "services/mcp/tools/write.js",
         "redis-cli/"
     ],
     "main": "electron/main.js",

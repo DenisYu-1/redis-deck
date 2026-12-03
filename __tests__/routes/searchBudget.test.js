@@ -1,3 +1,6 @@
+/**
+ * @jest-environment node
+ */
 // Time-budgeted search (SPEC R5): a request that cannot fill the page stops
 // when its time budget runs out and returns a partial result the client can
 // continue from. Budget is injected so the test doesn't wait 2 s.

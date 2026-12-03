@@ -3,8 +3,10 @@
  */
 // A host may change a Connection's config at any time: the next call must use
 // the new config, never a client opened with the old one.
-const { getConnectionConfig } = require('../../services/database');
-const { setConnectionLookup } = require('../../services/connectionLookup');
+const {
+    connectionConfig,
+    setConnectionLookup
+} = require('../../services/connectionLookup');
 const { scanClusterNodes } = require('../../services/redis');
 const { getClient, dropClient } = require('../../services/redisClient');
 
@@ -15,7 +17,7 @@ const standalone = process.env.REDIS_TEST_CLUSTER !== 'true';
 (standalone ? test : test.skip)(
     'a changed Connection config is used by the next call',
     async () => {
-        const base = getConnectionConfig(global.TEST_CONNECTION_ID);
+        const base = connectionConfig(global.TEST_CONNECTION_ID);
         let config = { ...base, tier: 'local', readOnly: false };
         const previous = setConnectionLookup((id) =>
             id === ID ? config : undefined

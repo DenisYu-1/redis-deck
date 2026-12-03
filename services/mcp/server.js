@@ -24,7 +24,7 @@ const { createApprovals } = require('./approvals');
 const { meterCalls, OUTCOME } = require('./callMeter');
 const { recordActivity, clientLabel, RESULTS } = require('../aiActivity');
 const { blockedReason, writeGate } = require('./writeGate');
-const { writes } = require('./tools/shared');
+const { atLeast, writes } = require('./tools/shared');
 const { aiView } = require('./aiView');
 const { maskValue } = require('../hiddenFields');
 
@@ -67,7 +67,7 @@ function createMcpServer({
                 inputSchema: tool.inputSchema,
                 annotations: {
                     readOnlyHint: !writes(tool),
-                    destructiveHint: tool.level === 'destructive'
+                    destructiveHint: atLeast(tool, 'destructive')
                 }
             },
             (args) => invokeTagged(tool, args ?? {}, ctx)

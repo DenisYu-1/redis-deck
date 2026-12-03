@@ -34,13 +34,31 @@ const KEY_TOOLS = new Set([
 // What a tool's run needs from its caller; Redis Deck's own server passes more.
 const ctx = { clock: Date.now };
 
-function lend(def, z) {
+// Descriptions as a host sees them: list_connections is not exported (the host
+// lists its own Connections) and the other tools carry the prefix.
+function forHost(text, names) {
+    return text
+        .replace(' from list_connections', '')
+        .replace(/\b[a-z]+(?:_[a-z]+)+\b/g, (word) =>
+            names.has(word) ? PREFIX + word : word
+        );
+}
+
+function lend(def, z, names) {
     const tool = buildTool(def, z);
+    const inputSchema = Object.fromEntries(
+        Object.entries(tool.inputSchema).map(([field, schema]) => [
+            field,
+            schema.description
+                ? schema.describe(forHost(schema.description, names))
+                : schema
+        ])
+    );
     return {
         name: PREFIX + def.name,
-        description: def.description,
+        description: forHost(def.description, names),
         level: def.level,
-        inputSchema: tool.inputSchema,
+        inputSchema,
         run: async (args) => {
             try {
                 return await tool.run(args, ctx);
@@ -79,11 +97,12 @@ function createEmbed({ z, getConnection, redisCliPath, pluginsDir }) {
               record: recordNothing
           })
         : [];
+    const defs = [...readTools, ...writeTools]
+        .filter((def) => KEY_TOOLS.has(def.name))
+        .concat(workflows);
+    const names = new Set(defs.map((def) => def.name));
     return {
-        tools: [...readTools, ...writeTools]
-            .filter((def) => KEY_TOOLS.has(def.name))
-            .concat(workflows)
-            .map((def) => lend(def, z)),
+        tools: defs.map((def) => lend(def, z, names)),
         connectionOf: (args) => args.connectionId
     };
 }

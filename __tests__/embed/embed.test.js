@@ -12,6 +12,7 @@ const { createEmbed } = require('../../embed');
 const { setConnectionLookup } = require('../../services/connectionLookup');
 const { run: redis } = require('../../services/keyStore');
 const { getHistory } = require('../../services/workflows');
+const { dropClient } = require('../../services/redisClient');
 
 const ROOT = path.join(__dirname, '..', '..');
 const DB = (parseInt(process.env.JEST_WORKER_ID || '1') - 1) % 16;
@@ -113,6 +114,61 @@ describe('Embedding API', () => {
             false
         );
     });
+
+    test('descriptions name only exported tools, with the redis_ prefix', () => {
+        const texts = tools.flatMap((t) => [
+            t.description,
+            ...Object.values(t.inputSchema)
+                .map((field) => field.description)
+                .filter(Boolean)
+        ]);
+        for (const text of texts) {
+            expect(text).not.toMatch(
+                /\b(list_connections|scan_keys|get_key|get_info)\b/
+            );
+        }
+        expect(tool('redis_get_key').inputSchema.connectionId.description).toBe(
+            'Connection id'
+        );
+    });
+
+    (base.cluster ? test.skip : test)(
+        'a changed password is used by the next call',
+        async () => {
+            const user = 'test-embed-acl';
+            const acl = (...args) => redis('plain', ['ACL', ...args]);
+            await acl('SETUSER', user, 'on', '>first-pw', '~*', '&*', '+@all');
+            await redis('plain', ['SET', `${K}acl`, 'v']);
+            // Scans go through the persistent client, which keeps its creds.
+            const scan = () =>
+                tool('redis_scan_keys').run({
+                    connectionId: 'acl',
+                    pattern: `${K}acl`,
+                    count: 500
+                });
+            const found = { keys: [`${K}acl`], truncated: false };
+            try {
+                CONNECTIONS.acl = {
+                    ...base,
+                    username: user,
+                    password: 'first-pw'
+                };
+                expect(await scan()).toEqual(found);
+
+                await acl('SETUSER', user, 'resetpass', '>second-pw');
+                CONNECTIONS.acl = { ...CONNECTIONS.acl, password: 'second-pw' };
+                expect(await scan()).toEqual(found);
+
+                // A client still open with the second password would pass.
+                CONNECTIONS.acl = { ...CONNECTIONS.acl, password: 'first-pw' };
+                await expect(scan()).rejects.toThrow('WRONGPASS');
+            } finally {
+                await dropClient('acl');
+                delete CONNECTIONS.acl;
+                await acl('DELUSER', user);
+            }
+        }
+    );
 
     test('connectionOf returns the connectionId argument', () => {
         expect(connectionOf({ connectionId: 'plain', key: 'k' })).toBe('plain');
@@ -349,7 +405,9 @@ describe('Embedding API', () => {
         fs.writeFileSync(
             path.join(pluginsDir, 'host', 'mark.js'),
             `module.exports = {
-                async plan(inputs) { return { text: 'Would mark ' + inputs.name }; },
+                async plan(inputs, ctx) {
+                    return { text: 'Would mark ' + inputs.name + ' on ' + ctx.tier };
+                },
                 async run(inputs, ctx) {
                     await ctx.exec('SET ${K}' + inputs.name + ' marked');
                     return { text: 'Marked ' + inputs.name };
@@ -433,7 +491,7 @@ describe('Embedding API', () => {
 
             expect(await wf('redis_plan_workflow').run(args)).toEqual({
                 inputs: { name: 'wf' },
-                text: 'Would mark wf'
+                text: 'Would mark wf on local'
             });
             expect(await wf('redis_run_workflow').run(args)).toEqual({
                 inputs: { name: 'wf' },
@@ -443,6 +501,37 @@ describe('Embedding API', () => {
                 'marked'
             );
             expect(getHistory('host.mark')).toEqual([]);
+        });
+
+        test.each([
+            ['missing', undefined],
+            ['unknown', 'bogus']
+        ])('a %s Tier is local', async (_, tier) => {
+            CONNECTIONS.untiered = { ...base, tier };
+            try {
+                const { text } = await wf('redis_plan_workflow').run({
+                    connectionId: 'untiered',
+                    fullId: 'host.mark',
+                    inputs: { name: 'wf' }
+                });
+                expect(text).toBe('Would mark wf on local');
+            } finally {
+                delete CONNECTIONS.untiered;
+            }
+        });
+
+        test('descriptions name the redis_ tools', () => {
+            expect(wf('redis_list_workflows').description).toBe(
+                'List the Workflows (prepared plan/run actions) with their inputs. Use the fullId with redis_plan_workflow and redis_run_workflow.'
+            );
+            expect(
+                wf('redis_plan_workflow').inputSchema.fullId.description
+            ).toBe('Workflow fullId from redis_list_workflows');
+            for (const t of embed.tools) {
+                expect(t.description).not.toMatch(
+                    /\b(list_workflows|plan_workflow|run_workflow)\b/
+                );
+            }
         });
 
         test('a demo Workflow is unknown on the embed path', async () => {

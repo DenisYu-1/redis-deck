@@ -1,3 +1,6 @@
+/**
+ * @jest-environment node
+ */
 // Bulk delete as an in-memory server job (SPEC R7, ticket 09).
 const request = require('supertest');
 const { createApp } = require('../../config/app');

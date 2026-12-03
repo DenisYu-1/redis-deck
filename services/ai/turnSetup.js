@@ -1,5 +1,6 @@
 // What both kinds of turn (turnRunner.js, agentTurn.js) start from.
-const { getConnection, normalizeTier } = require('../database');
+const { getConnection } = require('../database');
+const { normalizeTier } = require('../connectionLookup');
 const { systemPrompt } = require('./systemPrompt');
 
 // Throws for an unknown Connection.

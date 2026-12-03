@@ -201,7 +201,7 @@ function recordRun({ fullId, env, tier, inputs, ok, text }) {
 // one that records nothing.
 async function run(workflow, env, rawInputs, connection, record = recordRun) {
     const inputs = validateInputs(workflow.action, rawInputs);
-    const tier = connection.tier || 'local';
+    const { tier } = connection;
     let ok = true;
     let text;
     try {

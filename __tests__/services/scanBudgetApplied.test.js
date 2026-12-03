@@ -1,3 +1,6 @@
+/**
+ * @jest-environment node
+ */
 // Tier load budgets (SPEC R8) on a non-clustered Connection: scanClusterNodes
 // (every scan loop goes through it) caps COUNT and pauses continuation hops.
 const { db } = require('../../services/database');

@@ -11,7 +11,12 @@ let lookup = sqliteLookup;
 // its option. Never read from the environment here.
 let cliPath = 'redis-cli';
 
-// -> the lookup it replaces.
+const TIERS = ['local', 'staging', 'production'];
+
+function normalizeTier(tier) {
+    return TIERS.includes(tier) ? tier : 'local';
+}
+
 function setConnectionLookup(fn) {
     const previous = lookup;
     lookup = fn;
@@ -19,8 +24,10 @@ function setConnectionLookup(fn) {
 }
 
 // -> the Connection's config, or undefined when there is no such Connection.
+// A missing or unknown Tier is local.
 function findConnection(id) {
-    return lookup(id) ?? undefined;
+    const config = lookup(id);
+    return config ? { ...config, tier: normalizeTier(config.tier) } : undefined;
 }
 
 function connectionConfig(id) {
@@ -54,6 +61,7 @@ function redisCliPath() {
 }
 
 module.exports = {
+    normalizeTier,
     setConnectionLookup,
     findConnection,
     connectionConfig,

@@ -1,3 +1,6 @@
+/**
+ * @jest-environment node
+ */
 // Export as an in-memory server job (SPEC R7, ticket 10).
 const request = require('supertest');
 const { createApp } = require('../../config/app');

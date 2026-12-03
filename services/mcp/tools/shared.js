@@ -14,7 +14,9 @@ const workflowTarget = { label: 'Workflow', of: (args) => args.fullId };
 
 // What a tool needs (ADR 0007): browse < read < write < destructive.
 const LEVELS = ['browse', 'read', 'write', 'destructive'];
-const writes = (tool) => LEVELS.indexOf(tool.level) >= LEVELS.indexOf('write');
+const atLeast = (tool, level) =>
+    LEVELS.indexOf(tool.level) >= LEVELS.indexOf(level);
+const writes = (tool) => atLeast(tool, 'write');
 
 const READ_ONLY = 403;
 
@@ -34,4 +36,11 @@ function buildTool(def, z) {
     return tool;
 }
 
-module.exports = { connectionId, keyTarget, workflowTarget, writes, buildTool };
+module.exports = {
+    connectionId,
+    keyTarget,
+    workflowTarget,
+    atLeast,
+    writes,
+    buildTool
+};
