@@ -3,6 +3,7 @@ const router = express.Router();
 const { execRedisCommand, scanClusterNodes } = require('../services/redis');
 const keyStore = require('../services/keyStore');
 const bulkKeys = require('../services/bulkKeys');
+const { applyItemOp } = require('../services/items');
 const { writeGuard } = require('../guards/writeGuard');
 const {
     pageMeta,
@@ -384,6 +385,18 @@ router.post('/keys/:key/members', writeGuard(), async (req, res) => {
             req.body || {}
         );
         res.json({ success: true, key: req.params.key, type });
+    } catch (error) {
+        fail(res, error);
+    }
+});
+
+// Edit one Item of a hash, list, set or zset: body { op: set|add|remove, ... }
+// shaped by the Key's type (see services/items). Never changes the TTL.
+router.post('/keys/:key/items', writeGuard(), async (req, res) => {
+    try {
+        const { op, ...body } = req.body || {};
+        const type = await applyItemOp(req.query.env, req.params.key, op, body);
+        res.json({ success: true, key: req.params.key, type, op });
     } catch (error) {
         fail(res, error);
     }

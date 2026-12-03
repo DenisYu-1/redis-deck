@@ -39,6 +39,10 @@ _Avoid_: Safe mode, double confirm
 **Key**:
 A single Redis key with its type, TTL, size and value.
 
+**Item**:
+One entry of a hash, list, set or sorted set Key: a field, list element or member. A Key's value is the whole of its Items.
+_Avoid_: Row, element
+
 **Key pattern**:
 A Redis glob (`*`, `?`, `[abc]`) used to match Keys.
 _Avoid_: Query, filter

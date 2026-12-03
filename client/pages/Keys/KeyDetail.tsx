@@ -6,6 +6,7 @@ import { formatNumber } from '@/utils/formatter';
 import { formatSize } from '@/utils/bytes';
 import { formatTtl } from '@/utils/ttl';
 import { showToast } from '@/utils/toast';
+import { ItemActions } from './ItemActions';
 import { KeyActions } from './KeyActions';
 import { ValueInspector } from './ValueInspector';
 import { ValueTable } from './ValueTable';
@@ -45,7 +46,15 @@ function KeyName({ name }: { name: string }) {
     );
 }
 
-function Body({ details }: { details: KeyDetails }) {
+function Body({
+    keyName,
+    details,
+    onChanged
+}: {
+    keyName: string;
+    details: KeyDetails;
+    onChanged: (next?: string | null) => void;
+}) {
     const { type, value } = details;
     const [filter, setFilter] = useState('');
     const [picked, setPicked] = useState<string | null>(null);
@@ -101,6 +110,15 @@ function Body({ details }: { details: KeyDetails }) {
                         type={type}
                         rows={shown}
                         activeId={picked}
+                        rowActions={(row) => (
+                            <ItemActions
+                                keyName={keyName}
+                                type={type}
+                                row={row}
+                                total={rows.length}
+                                onChanged={onChanged}
+                            />
+                        )}
                         onPick={(id) =>
                             setPicked((p) => (p === id ? null : id))
                         }
@@ -216,7 +234,12 @@ export function KeyDetail({
                     </div>
                 </dl>
             </div>
-            <Body key={keyName} details={details} />
+            <Body
+                key={keyName}
+                keyName={keyName}
+                details={details}
+                onChanged={onChanged}
+            />
         </div>
     );
 }

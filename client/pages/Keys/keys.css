@@ -381,6 +381,28 @@
 .vtable tr.on td {
     background: var(--acs);
 }
+.vtable td.iact {
+    width: 1%;
+    white-space: nowrap;
+    padding-right: 14px;
+}
+.vtable .iactions {
+    display: inline-flex;
+    gap: 4px;
+    opacity: 0;
+}
+.vtable tr.pick:hover .iactions,
+.vtable tr.pick:focus-within .iactions,
+.vtable tr.on .iactions {
+    opacity: 1;
+}
+.vtable .iconbtn {
+    padding: 2px 5px;
+}
+.vtable .iconbtn svg {
+    width: 14px;
+    height: 14px;
+}
 .vtable .val {
     color: var(--tx2);
     max-width: 0;
