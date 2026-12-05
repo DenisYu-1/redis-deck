@@ -1,14 +1,10 @@
 // Read tools: never change Redis, so they skip the write guard.
-const { z } = require('zod');
-const { getAllConnections } = require('../../database');
 const {
     scanClusterNodes,
     execRedisCommand,
     parseRedisInfo
 } = require('../../redis');
 const { readKey, readMeta } = require('../../keyStore');
-const { maskValue } = require('../../hiddenFields');
-const { getAiAccess } = require('../../aiAccess');
 
 const MAX_VALUE_CHARS = 4096;
 const MAX_VALUE_ITEMS = 100;
@@ -21,14 +17,15 @@ const { connectionId } = require('./shared');
 
 const listConnections = {
     name: 'list_connections',
-    access: 'read',
+    level: 'browse',
     description:
         'List saved Redis Connections: id (pass it as connectionId to other tools), name, Tier, and whether writes are blocked (readOnly) or need user approval (confirmWrites).',
-    inputSchema: {},
+    inputSchema: () => ({}),
     run: async () => ({
         // Whitelist: never spread the row, it carries host/user/TLS fields.
-        connections: getAllConnections()
-            .filter((c) => getAiAccess(c.id).keys)
+        // Required here: the embed path never loads SQLite.
+        connections: require('../../database')
+            .getAllConnections()
             .map((c) => ({
                 id: c.id,
                 name: c.id,
@@ -41,10 +38,10 @@ const listConnections = {
 
 const scanKeys = {
     name: 'scan_keys',
-    access: 'read',
+    level: 'browse',
     description: `Find Keys matching a Redis glob Key pattern (SCAN MATCH). Returns at most count Keys (max ${MAX_SCAN_KEYS}); truncated: true means more may exist, so narrow the pattern.`,
-    inputSchema: {
-        connectionId,
+    inputSchema: (z) => ({
+        connectionId: connectionId(z),
         pattern: z.string().default('*').describe('Glob, e.g. user:*'),
         count: z
             .number()
@@ -52,7 +49,7 @@ const scanKeys = {
             .positive()
             .default(DEFAULT_SCAN_KEYS)
             .describe(`Max Keys to return (capped at ${MAX_SCAN_KEYS})`)
-    },
+    }),
     run: async ({ connectionId: id, pattern, count }, { clock }) => {
         const limit = Math.min(count, MAX_SCAN_KEYS);
         const started = clock();
@@ -111,13 +108,15 @@ function truncate(value) {
 
 const getKey = {
     name: 'get_key',
-    access: 'read',
+    level: 'read',
     description: `Read one Key: type, TTL in seconds (-1 = no expiry), size ({ bytes, length }) and value. Strings are cut at ${MAX_VALUE_CHARS} characters and collections at ${MAX_VALUE_ITEMS} items; truncated: true says so.`,
-    inputSchema: {
-        connectionId,
+    inputSchema: (z) => ({
+        connectionId: connectionId(z),
         key: z.string().describe('Exact Key name')
-    },
-    run: async ({ connectionId: id, key }) => {
+    }),
+    // ctx.maskValue: the caller's value filter, applied before the cut so a
+    // cut JSON string is still masked (Redis Deck's hidden fields).
+    run: async ({ connectionId: id, key }, { maskValue = (v) => v } = {}) => {
         const { type, ttl, value } = await readKey(id, key);
         const { memory, length } = await readMeta(id, key);
         const [shown, truncated] = truncate(maskValue(value));
@@ -126,21 +125,21 @@ const getKey = {
             type,
             ttl,
             size: { bytes: memory, length },
-            // AI access "See values" off: no value, no truncation to report.
-            ...(getAiAccess(id).values && { value: shown, truncated })
+            value: shown,
+            truncated
         };
     }
 };
 
 const getInfo = {
     name: 'get_info',
-    access: 'read',
+    level: 'read',
     description:
         'Redis INFO for a Connection, parsed into sections (server, clients, memory, stats, replication, keyspace, ...). Pass section to get only one.',
-    inputSchema: {
-        connectionId,
+    inputSchema: (z) => ({
+        connectionId: connectionId(z),
         section: z.string().optional().describe('e.g. memory')
-    },
+    }),
     run: async ({ connectionId: id, section }) => {
         const sections = parseRedisInfo(await execRedisCommand('INFO', id));
         if (!section) {

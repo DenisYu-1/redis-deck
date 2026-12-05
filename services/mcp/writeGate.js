@@ -3,10 +3,11 @@
 const { randomUUID } = require('crypto');
 const { isToolEnabled } = require('./toolSwitches');
 const { describeWrite } = require('./writeCard');
-const { getConnection } = require('../database');
+const { findConnection } = require('../connectionLookup');
 const { getAiAccess } = require('../aiAccess');
 const { RESULTS } = require('../aiActivity');
 const { checkWrite } = require('../../guards/writeGuard');
+const { writes } = require('./tools/shared');
 
 // checkWrite's status when the write needs the user's confirmation. That is
 // for people in the app only (ADR 0005); for AI clients and the AI assistant AI
@@ -26,7 +27,7 @@ function hiddenFrom(args) {
 // have no such field and unknown arguments are dropped). Its 428 is ignored;
 // AI access (write / workflows) decides.
 function writeBlock(tool, { connectionId }) {
-    if (!getConnection(connectionId)) {
+    if (!findConnection(connectionId)) {
         return `Connection '${connectionId}' not found`;
     }
     const refusal = checkWrite(connectionId);
@@ -50,7 +51,7 @@ function blockedReason(tool, args) {
     if (hiddenFrom(args)) {
         return `Connection '${args.connectionId}' is not available: AI access "See keys" is off`;
     }
-    return tool.access === 'read' ? null : writeBlock(tool, args);
+    return writes(tool) ? writeBlock(tool, args) : null;
 }
 
 // The approval request of one write call: what the approver is asked.
@@ -59,7 +60,7 @@ function approvalRequest(tool, args, clientName) {
         id: randomUUID(),
         clientName,
         connectionId: args.connectionId,
-        tier: getConnection(args.connectionId)?.tier,
+        tier: findConnection(args.connectionId)?.tier,
         operation: tool.name,
         target: tool.target?.of(args),
         targetLabel: tool.target?.label,

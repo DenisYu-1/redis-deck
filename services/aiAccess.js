@@ -1,7 +1,8 @@
 // AI access (ADR 0005): what AI clients may do per Connection. Columns:
 // keys, values, write, workflows, ask.
 // A Connection without a row (e.g. inserted by a test) reads as Tier defaults.
-const { getDatabase, getConnection, normalizeTier } = require('./database');
+const { getDatabase, getConnection } = require('./database');
+const { normalizeTier } = require('./connectionLookup');
 const { defaultAccess } = require('./aiAccessDefaults');
 
 const FIELDS = ['keys', 'values', 'write', 'workflows', 'ask'];

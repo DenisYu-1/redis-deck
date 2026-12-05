@@ -1,0 +1,424 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`Embedding API Workflows from a plugins folder snapshot of the Workflow tools 1`] = `
+[
+  {
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object",
+    },
+    "level": "browse",
+    "name": "redis_list_workflows",
+  },
+  {
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "connectionId": {
+          "description": "Connection id",
+          "type": "string",
+        },
+        "fullId": {
+          "description": "Workflow fullId from redis_list_workflows",
+          "type": "string",
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+            ],
+          },
+          "default": {},
+          "description": "Input values by input name; defaults fill the rest",
+          "propertyNames": {
+            "type": "string",
+          },
+          "type": "object",
+        },
+      },
+      "required": [
+        "connectionId",
+        "fullId",
+      ],
+      "type": "object",
+    },
+    "level": "read",
+    "name": "redis_plan_workflow",
+  },
+  {
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "connectionId": {
+          "description": "Connection id",
+          "type": "string",
+        },
+        "fullId": {
+          "description": "Workflow fullId from redis_list_workflows",
+          "type": "string",
+        },
+        "inputs": {
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+            ],
+          },
+          "default": {},
+          "description": "Input values by input name; defaults fill the rest",
+          "propertyNames": {
+            "type": "string",
+          },
+          "type": "object",
+        },
+      },
+      "required": [
+        "connectionId",
+        "fullId",
+      ],
+      "type": "object",
+    },
+    "level": "destructive",
+    "name": "redis_run_workflow",
+  },
+]
+`;
+
+exports[`Embedding API snapshot of names, Levels and input JSON Schemas 1`] = `
+[
+  {
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "connectionId": {
+          "description": "Connection id",
+          "type": "string",
+        },
+        "count": {
+          "default": 100,
+          "description": "Max Keys to return (capped at 500)",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "type": "integer",
+        },
+        "pattern": {
+          "default": "*",
+          "description": "Glob, e.g. user:*",
+          "type": "string",
+        },
+      },
+      "required": [
+        "connectionId",
+      ],
+      "type": "object",
+    },
+    "level": "browse",
+    "name": "redis_scan_keys",
+  },
+  {
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "connectionId": {
+          "description": "Connection id",
+          "type": "string",
+        },
+        "key": {
+          "description": "Exact Key name",
+          "type": "string",
+        },
+      },
+      "required": [
+        "connectionId",
+        "key",
+      ],
+      "type": "object",
+    },
+    "level": "read",
+    "name": "redis_get_key",
+  },
+  {
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "connectionId": {
+          "description": "Connection id",
+          "type": "string",
+        },
+        "section": {
+          "description": "e.g. memory",
+          "type": "string",
+        },
+      },
+      "required": [
+        "connectionId",
+      ],
+      "type": "object",
+    },
+    "level": "read",
+    "name": "redis_get_info",
+  },
+  {
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "connectionId": {
+          "description": "Connection id",
+          "type": "string",
+        },
+        "key": {
+          "description": "Exact Key name",
+          "minLength": 1,
+          "type": "string",
+        },
+        "ttl": {
+          "default": 0,
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer",
+        },
+        "type": {
+          "default": "string",
+          "enum": [
+            "string",
+            "hash",
+            "list",
+            "set",
+            "zset",
+          ],
+          "type": "string",
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string",
+            },
+            {
+              "additionalProperties": {
+                "type": "string",
+              },
+              "propertyNames": {
+                "type": "string",
+              },
+              "type": "object",
+            },
+            {
+              "items": {
+                "type": "string",
+              },
+              "type": "array",
+            },
+            {
+              "items": {
+                "properties": {
+                  "member": {
+                    "type": "string",
+                  },
+                  "score": {
+                    "type": "number",
+                  },
+                },
+                "required": [
+                  "member",
+                  "score",
+                ],
+                "type": "object",
+              },
+              "type": "array",
+            },
+          ],
+        },
+      },
+      "required": [
+        "connectionId",
+        "key",
+        "value",
+      ],
+      "type": "object",
+    },
+    "level": "write",
+    "name": "redis_set_key",
+  },
+  {
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "connectionId": {
+          "description": "Connection id",
+          "type": "string",
+        },
+        "key": {
+          "description": "Exact Key name",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "connectionId",
+        "key",
+      ],
+      "type": "object",
+    },
+    "level": "destructive",
+    "name": "redis_delete_key",
+  },
+  {
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "connectionId": {
+          "description": "Connection id",
+          "type": "string",
+        },
+        "key": {
+          "description": "Exact Key name",
+          "minLength": 1,
+          "type": "string",
+        },
+        "newKey": {
+          "description": "New Key name",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "connectionId",
+        "key",
+        "newKey",
+      ],
+      "type": "object",
+    },
+    "level": "destructive",
+    "name": "redis_rename_key",
+  },
+  {
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "connectionId": {
+          "description": "Connection id",
+          "type": "string",
+        },
+        "key": {
+          "description": "Exact Key name",
+          "minLength": 1,
+          "type": "string",
+        },
+        "seconds": {
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "type": "integer",
+        },
+      },
+      "required": [
+        "connectionId",
+        "key",
+        "seconds",
+      ],
+      "type": "object",
+    },
+    "level": "write",
+    "name": "redis_set_ttl",
+  },
+  {
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "connectionId": {
+          "description": "Connection id",
+          "type": "string",
+        },
+        "key": {
+          "description": "Exact Key name",
+          "minLength": 1,
+          "type": "string",
+        },
+      },
+      "required": [
+        "connectionId",
+        "key",
+      ],
+      "type": "object",
+    },
+    "level": "write",
+    "name": "redis_remove_ttl",
+  },
+  {
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "connectionId": {
+          "description": "Connection id",
+          "type": "string",
+        },
+        "key": {
+          "description": "Exact Key name",
+          "minLength": 1,
+          "type": "string",
+        },
+        "members": {
+          "items": {
+            "properties": {
+              "member": {
+                "type": "string",
+              },
+              "score": {
+                "type": "number",
+              },
+            },
+            "required": [
+              "member",
+              "score",
+            ],
+            "type": "object",
+          },
+          "minItems": 1,
+          "type": "array",
+        },
+      },
+      "required": [
+        "connectionId",
+        "key",
+        "members",
+      ],
+      "type": "object",
+    },
+    "level": "write",
+    "name": "redis_zadd",
+  },
+  {
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "connectionId": {
+          "description": "Connection id",
+          "type": "string",
+        },
+        "field": {
+          "minLength": 1,
+          "type": "string",
+        },
+        "key": {
+          "description": "Exact Key name",
+          "minLength": 1,
+          "type": "string",
+        },
+        "value": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "connectionId",
+        "key",
+        "field",
+        "value",
+      ],
+      "type": "object",
+    },
+    "level": "write",
+    "name": "redis_set_hash_field",
+  },
+]
+`;

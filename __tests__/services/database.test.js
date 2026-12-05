@@ -4,9 +4,9 @@ const {
     createConnection,
     updateConnection,
     deleteConnection,
-    updateConnectionOrder,
-    getConnectionConfig
+    updateConnectionOrder
 } = require('../../services/database');
+const { connectionConfig } = require('../../services/connectionLookup');
 
 describe('Database Service', () => {
     const testConnectionId = 'test-db-conn-' + Date.now();
@@ -198,9 +198,9 @@ describe('Database Service', () => {
         });
     });
 
-    describe('getConnectionConfig', () => {
+    describe('connectionConfig', () => {
         test('should return config object for connection', () => {
-            const config = getConnectionConfig(testConnectionId);
+            const config = connectionConfig(testConnectionId);
 
             expect(config).toBeDefined();
             expect(config).toHaveProperty('host');
@@ -211,12 +211,12 @@ describe('Database Service', () => {
 
         test('should throw error for non-existent connection', () => {
             expect(() => {
-                getConnectionConfig('non-existent-connection');
+                connectionConfig('non-existent-connection');
             }).toThrow("Connection 'non-existent-connection' not found");
         });
 
         test('should convert tls and cluster flags to boolean', () => {
-            const config = getConnectionConfig(testConnectionId);
+            const config = connectionConfig(testConnectionId);
 
             expect(typeof config.tls).toBe('boolean');
             expect(typeof config.cluster).toBe('boolean');

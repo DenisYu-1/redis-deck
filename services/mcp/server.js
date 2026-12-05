@@ -8,7 +8,7 @@
 //   clientName                    logged instead of the handshake's name
 //   maxCalls, onCall, onLimit     see callMeter.js
 //   onWrite(card)                 what became of a write (see writeGate.js)
-// Each tool: { name, description, access: 'read' | 'write', inputSchema
+// Each tool: { name, description, level (tools/shared.js), inputSchema
 // (zod raw shape), run(args, ctx) -> JSON-able result }; a write also has
 // target (tools/shared.js), the Key or Workflow it names. Throwing fails the
 // call with a message scrubbed of Connection config.
@@ -24,6 +24,9 @@ const { createApprovals } = require('./approvals');
 const { meterCalls, OUTCOME } = require('./callMeter');
 const { recordActivity, clientLabel, RESULTS } = require('../aiActivity');
 const { blockedReason, writeGate } = require('./writeGate');
+const { atLeast, writes } = require('./tools/shared');
+const { aiView } = require('./aiView');
+const { maskValue } = require('../hiddenFields');
 
 const denyAll = async () => 'deny';
 
@@ -47,6 +50,8 @@ function createMcpServer({
             timeoutMs: approvalTimeoutMs
         }),
         clock,
+        // Hidden fields, applied inside get_key before its cut.
+        maskValue,
         onWrite,
         metered: Boolean(maxCalls || onCall),
         // AI client name (for dialogs and logs): the host's, else the one
@@ -60,7 +65,10 @@ function createMcpServer({
             {
                 description: tool.description,
                 inputSchema: tool.inputSchema,
-                annotations: { readOnlyHint: tool.access === 'read' }
+                annotations: {
+                    readOnlyHint: !writes(tool),
+                    destructiveHint: atLeast(tool, 'destructive')
+                }
             },
             (args) => invokeTagged(tool, args ?? {}, ctx)
         );
@@ -149,7 +157,7 @@ async function invokeTagged(tool, args, ctx) {
 // -> [outcome (one of RESULTS), MCP tool result]
 async function invoke(tool, args, ctx) {
     const started = ctx.clock();
-    const gate = tool.access === 'read' ? null : writeGate(tool, args, ctx);
+    const gate = writes(tool) ? writeGate(tool, args, ctx) : null;
     const refuse = (outcome, text) => {
         logActivity(tool, args, ctx, started, outcome, { error: text });
         // A denied write needs no reason on its card: the user knows.
@@ -163,7 +171,7 @@ async function invoke(tool, args, ctx) {
     const refusal = await gate?.ask();
     if (refusal) return refuse(refusal.outcome, refusal.text);
     try {
-        const data = await tool.run(args, ctx);
+        const data = aiView(tool, args, await tool.run(args, ctx));
         logActivity(tool, args, ctx, started, RESULTS.ok, { response: data });
         gate?.ran({ data });
         const content = [{ type: 'text', text: JSON.stringify(data) }];

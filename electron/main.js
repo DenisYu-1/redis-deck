@@ -76,6 +76,8 @@ function startMcp() {
     app.whenReady()
         .then(() => {
             applyAppEnv();
+            const { setRedisCliPath } = require('../services/connectionLookup');
+            setRedisCliPath(process.env.REDIS_CLI_PATH);
             const { startStdio } = require('../services/mcp/stdio');
             const { approvalDialog } = require('./approvalDialog');
             return startStdio(

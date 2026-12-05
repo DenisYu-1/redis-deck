@@ -1,7 +1,7 @@
 // Enforces Read-only / Confirm-writes on the server (ADR 0001): 403 when the
 // Connection is Read-only; 428 when it asks for confirmation and the
 // X-Confirm-Connection header does not equal the connection id.
-const { getConnection } = require('../services/database');
+const { findConnection } = require('../services/connectionLookup');
 const { tokenize } = require('../services/redis');
 
 const CONFIRM_HEADER = 'x-confirm-connection';
@@ -69,17 +69,17 @@ function isWriteCommand(command) {
 
 // Returns null when the write may proceed, else { status, error }.
 function checkWrite(connectionId, headers = {}) {
-    const conn = getConnection(connectionId);
+    const conn = findConnection(connectionId);
     if (!conn) {
         return null; // unknown connection: the route reports 404/500 itself
     }
-    if (conn.read_only === 1) {
+    if (conn.readOnly) {
         return {
             status: 403,
             error: `Connection '${connectionId}' is read-only`
         };
     }
-    if (conn.confirm_writes === 1 && headers[CONFIRM_HEADER] !== connectionId) {
+    if (conn.confirmWrites && headers[CONFIRM_HEADER] !== connectionId) {
         return {
             status: 428,
             error: `Writes to '${connectionId}' need confirmation: send X-Confirm-Connection: ${connectionId}`

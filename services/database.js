@@ -5,6 +5,7 @@ const { migrate } = require('./migrate');
 const migrations = require('./migrations');
 const { getDataDir } = require('./dataDir');
 const { defaultAccess } = require('./aiAccessDefaults');
+const { normalizeTier } = require('./connectionLookup');
 
 // Ensure the data directory exists
 const dataDir = getDataDir();
@@ -18,12 +19,6 @@ const dbFile = process.env.REDIS_DECK_DB_FILE || 'redis-config.sqlite';
 const db = new Database(path.join(dataDir, dbFile));
 
 migrate(db, migrations);
-
-const TIERS = ['local', 'staging', 'production'];
-
-function normalizeTier(tier) {
-    return TIERS.includes(tier) ? tier : 'local';
-}
 
 // Safety settings as the typed fields the API and UI use (no secrets).
 function safetyFields(row) {
@@ -169,12 +164,11 @@ function updateConnectionOrder(connectionIds) {
     return true;
 }
 
-// Generate a config object compatible with the Redis client
-function getConnectionConfig(id) {
+// A saved Connection as the Connection lookup's config, or undefined.
+function findConnectionConfig(id) {
     const connection = getConnection(id);
-
     if (!connection) {
-        throw new Error(`Connection '${id}' not found`);
+        return undefined;
     }
 
     return {
@@ -200,9 +194,8 @@ module.exports = {
     updateConnection,
     deleteConnection,
     updateConnectionOrder,
-    getConnectionConfig,
+    findConnectionConfig,
     safetyFields,
-    normalizeTier,
     getDatabase,
     db
 };

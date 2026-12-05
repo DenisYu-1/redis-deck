@@ -153,6 +153,103 @@ In Docker, `docker-compose.yml` bind-mounts `./data:/app/data`, so create `./dat
 
 > **Warning:** handlers are arbitrary JavaScript run by the backend with the app's permissions. Anyone who can write to the data folder can run code as the app, so never share the data folder (in Docker, the `./data` folder on the host) with untrusted users.
 
+## Embedding API
+
+An app that runs its own MCP server can lend Redis Deck's Redis tools from the `redis-deck/embed` entry. The host owns its Connections and its permissions: Redis Deck gives each tool a **Level**, and the host decides who may call it, when to ask its user, and what to redact and log. The package's main entry stays the Electron app. The embed entry never loads it or SQLite, and reads no environment variable.
+
+### Install
+
+Each GitHub Release carries a package tarball, `redis-deck-<version>.tgz`, with a `redis-cli` for macOS (arm64, x64) and Linux (x64). Pin the tag:
+
+```bash
+yarn add https://github.com/DenisYu-1/redis-deck/releases/download/v1.6.0/redis-deck-1.6.0.tgz zod@^4
+```
+
+zod is a peer dependency (`^4`), so the host's own zod is the only copy.
+
+### Contract
+
+```js
+const { z } = require('zod');
+const { createEmbed } = require('redis-deck/embed');
+
+const { tools, connectionOf } = createEmbed({
+    z, // the host's zod; every input schema is built with it
+    getConnection, // (id) => Connection | undefined, called on every tool call
+    redisCliPath, // optional: your own redis-cli build
+    pluginsDir // optional: a folder in the External Plugin layout
+});
+
+// tool: { name, description, level, inputSchema, run(args) }
+for (const tool of tools) {
+    registerWithYourServer(tool, async (args) => {
+        const connectionId = connectionOf(args);
+        // Compare tool.level with what you allow on that Connection and ask
+        // your user if you want to; then run, redact and log the result.
+        return tool.run(args);
+    });
+}
+```
+
+`getConnection(id)` returns a Connection with the same fields Redis Deck stores, so Connections synced from Redis Deck map one to one:
+
+```
+{ host, port, username?, password?, tls, verifyTls?, cluster, db?, tier, readOnly }
+```
+
+- It is called on every tool call, so an edit applies to the next call. A changed host, port, password or TLS setting opens a new Redis client.
+- An unknown id makes `run` throw an error that names only the id.
+- **Tier** is `local`, `staging` or `production`. A missing or unknown Tier is `local`. Use it to set default Levels per Tier.
+- `connectionOf(args)` returns the call's Connection id (`args.connectionId`), so you don't need to know each tool's arguments. Every tool that touches Redis takes a `connectionId`.
+- `redis-cli` is taken from `redisCliPath`, else the bundled build for the current platform and architecture, else `redis-cli` on PATH. Windows has no bundled build.
+- Create one instance per process: it sets a process-wide Connection lookup and `redis-cli` path.
+
+### Levels
+
+Each tool has one Level on a strictly ordered ladder: `browse` < `read` < `write` < `destructive`. "Allowed up to `read`" is one comparison. `off` is a host setting for a Connection, never a tool's Level. Deleting a Key, a rename that can overwrite its target Key, and running a Workflow (arbitrary code) are `destructive`.
+
+`run` does the Redis work, and for every caller only three things more:
+
+- It refuses a `write` or `destructive` call on a **Read-only** Connection, whatever the host allows.
+- It throws errors scrubbed of the Connection's host, port, username and password.
+- It cuts strings to 4096 characters and collections to 100 items, and sets `truncated: true`. There is no total size cap.
+
+It does no permission check, approval, tool switch or activity logging. Results are plain JSON objects.
+
+### Tools
+
+Tool names are stable between releases. `?` marks an optional input.
+
+| Name                   | Level         | Input                                                                                                                   |
+| ---------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `redis_scan_keys`      | `browse`      | `connectionId`, `pattern?` (default `*`), `count?` (default 100, max 500)                                               |
+| `redis_get_key`        | `read`        | `connectionId`, `key`                                                                                                   |
+| `redis_get_info`       | `read`        | `connectionId`, `section?`                                                                                              |
+| `redis_set_key`        | `write`       | `connectionId`, `key`, `value`, `type?` (`string`, `hash`, `list`, `set`, `zset`; default `string`), `ttl?` (default 0) |
+| `redis_set_ttl`        | `write`       | `connectionId`, `key`, `seconds`                                                                                        |
+| `redis_remove_ttl`     | `write`       | `connectionId`, `key`                                                                                                   |
+| `redis_zadd`           | `write`       | `connectionId`, `key`, `members` (`[{ member, score }]`)                                                                |
+| `redis_set_hash_field` | `write`       | `connectionId`, `key`, `field`, `value`                                                                                 |
+| `redis_delete_key`     | `destructive` | `connectionId`, `key`                                                                                                   |
+| `redis_rename_key`     | `destructive` | `connectionId`, `key`, `newKey`                                                                                         |
+| `redis_list_workflows` | `browse`      | none                                                                                                                    |
+| `redis_plan_workflow`  | `read`        | `connectionId`, `fullId`, `inputs?`                                                                                     |
+| `redis_run_workflow`   | `destructive` | `connectionId`, `fullId`, `inputs?`                                                                                     |
+
+The three Workflow tools exist only when you pass `pluginsDir`. Without it, no plugin code runs in your process. Workflows load only from that folder, in the [External Plugin](#external-plugins) layout, so you can point it at Redis Deck's own `plugins/` folder to share its Workflows. Runs from a host are not recorded in Redis Deck's run history.
+
+### The host's duties
+
+- **Rebuild native modules for your Electron.** `better-sqlite3` is still a dependency of the package because Redis Deck's app needs it, even though the embed entry never loads it.
+- **Unpack `redis-cli/**` from asar.** A binary inside an asar archive can't be run, so add `node_modules/redis-deck/redis-cli/**` to your asar unpack list.
+- **Sign `redis-cli` with your app**, so macOS notarization accepts it.
+
+> **Warning:**
+>
+> - Values come back raw, apart from the size cut. AI access ("See keys", "See values") and hidden fields are Redis Deck's own rules and do not apply to a host. Redact on your side.
+> - Redaction by JSON key does not see inside a string value. A Key whose value is a JSON string holding a `password` field comes back as one string.
+> - A plugins folder is trusted code that runs in your process with your app's permissions. `redis_plan_workflow` is `read` on the assumption that a plan does not write; nothing enforces that.
+
 ## How it's built
 
 - **Frontend**: React 18, TypeScript (strict), Vite, Zustand, Chart.js.

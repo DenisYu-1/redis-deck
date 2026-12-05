@@ -308,5 +308,35 @@ describe('MCP write tools', () => {
 
             expect(setKey.annotations.readOnlyHint).toBe(false);
         });
+
+        test('hints follow each tool Level (ADR 0007)', async () => {
+            const { tools } = await mcp.client.listTools();
+            const hints = Object.fromEntries(
+                tools.map((t) => [
+                    t.name,
+                    [t.annotations.readOnlyHint, t.annotations.destructiveHint]
+                ])
+            );
+            const browseOrRead = [true, false];
+            const write = [false, false];
+            const destructive = [false, true];
+
+            expect(hints).toEqual({
+                list_connections: browseOrRead,
+                scan_keys: browseOrRead,
+                list_workflows: browseOrRead,
+                get_key: browseOrRead,
+                get_info: browseOrRead,
+                plan_workflow: browseOrRead,
+                set_key: write,
+                set_ttl: write,
+                remove_ttl: write,
+                zadd: write,
+                set_hash_field: write,
+                delete_key: destructive,
+                rename_key: destructive,
+                run_workflow: destructive
+            });
+        });
     });
 });

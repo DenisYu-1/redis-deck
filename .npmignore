@@ -1,0 +1,2 @@
+# The package ships only what package.json "files" lists. Present so yarn
+# does not read .gitignore, whose ! lines would add their files to the tarball.

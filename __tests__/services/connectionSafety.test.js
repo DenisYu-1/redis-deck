@@ -2,10 +2,10 @@ const {
     db,
     createConnection,
     getConnection,
-    getConnectionConfig,
     getAllConnections,
     updateConnection
 } = require('../../services/database');
+const { connectionConfig } = require('../../services/connectionLookup');
 const { connArgs } = require('../../services/redis');
 
 const ID = 'test-safety-conn';
@@ -74,7 +74,7 @@ describe('connection safety columns', () => {
             readOnly: false,
             confirmWrites: false
         });
-        expect(getConnectionConfig(ID)).toMatchObject({
+        expect(connectionConfig(ID)).toMatchObject({
             tier: 'staging',
             db: 1,
             verifyTls: true,

@@ -1,6 +1,7 @@
 const { createApp } = require('./config/app');
 const { hostGuard } = require('./guards/hostGuard');
 const { getAllConnections } = require('./services/database');
+const { setRedisCliPath } = require('./services/connectionLookup');
 const { createInstaller } = require('./services/aiClients/installer');
 const statsCollector = require('./services/statsCollector');
 const { cleanupOldActivity } = require('./services/aiActivity');
@@ -61,6 +62,7 @@ function startServer({
     embedded = false,
     mcpBinary
 } = {}) {
+    setRedisCliPath(process.env.REDIS_CLI_PATH);
     let server;
     const app = createApp({
         middleware: embedded ? [hostGuard(() => server.address().port)] : [],
