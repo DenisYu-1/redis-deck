@@ -6112,10 +6112,10 @@ react-router@7.18.7:
     cookie "^1.0.1"
     set-cookie-parser "^2.6.0"
 
-react-window@^2.5.4:
-  version "2.5.4"
-  resolved "https://registry.yarnpkg.com/react-window/-/react-window-2.5.4.tgz#9365f0e7df7051ca89b274a4e27009e0d7654cde"
-  integrity sha512-6fvaimB9b4ubVnYiTrFUJJS+sgV+z9Lk2llcZH6U+U/2zFSAfhfgZEOpJTC0Mj/WHxYq3GhniM5CReSExM7qRQ==
+react-window@^2.5.5:
+  version "2.5.5"
+  resolved "https://registry.yarnpkg.com/react-window/-/react-window-2.5.5.tgz#22056a2945a2cbe79cb68ad8e5c3ffe976e54252"
+  integrity sha512-kRlQEZGY/Bpgbn5+XanlDffHgBxIWNxEjLGJH6PejDGrr654d8tVTCHVwXb33ipJxfMIgEGoiZOhsMZ6FasPNg==
 
 react@^18.3.1:
   version "18.3.1"
