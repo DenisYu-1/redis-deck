@@ -23,7 +23,7 @@
     },
     "dependencies": {
         "@alenaksu/json-viewer": "^2.1.2",
-        "@modelcontextprotocol/sdk": "^1.32.2",
+        "@modelcontextprotocol/sdk": "^1.32.3",
         "better-sqlite3": "^13.2.0",
         "chart.js": "^4.6.2",
         "dotenv": "^18.0.10",
