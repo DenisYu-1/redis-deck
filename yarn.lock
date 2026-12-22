@@ -3047,10 +3047,10 @@ electron-to-chromium@^1.5.328:
   resolved "https://registry.yarnpkg.com/electron-to-chromium/-/electron-to-chromium-1.5.371.tgz#fa5684f2a514c57368823f9e75553f9a7c5ef0be"
   integrity sha512-e9htk9mAYL6AzmkEhSvVVw7IWGSBJ/Bqdn2eRyRLrj1g6sncN4WbFt5qnILYoCktktr45pyjIrOiRvBThQ808w==
 
-electron@^45.7.0:
-  version "45.7.0"
-  resolved "https://registry.yarnpkg.com/electron/-/electron-45.7.0.tgz#bf1efe6ae488f90038df472ae004954ecffc208e"
-  integrity sha512-NLIUxheb2Q0rw7f046PrNmL/ZcS16PVq3baFNS2qBkfnvB6W2KQc6vYxaUlbmWHHlQI7zagLGajCxzaXRwCxxw==
+electron@^45.8.2:
+  version "45.8.2"
+  resolved "https://registry.yarnpkg.com/electron/-/electron-45.8.2.tgz#4a3445ff86fce5bfe84e99ecf10d94edc6e5fa84"
+  integrity sha512-m8Nk0X0bvjDBzMiFaOAW55ZuL/Bd8E76RpWfKCLDnQSNck+pVjAVybLfSAd5ju6boPpZsetOKpTs/7/RND9mTQ==
   dependencies:
     "@electron-internal/extract-zip" "^1.0.1"
     "@electron/get" "^5.0.0"
